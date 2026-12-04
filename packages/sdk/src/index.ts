@@ -181,7 +181,7 @@ export { getJupiterQuote, executeJupiterSwap, jupiterSwap } from './solana/index
 export type { JupiterQuote, JupiterQuoteParams, JupiterSwapResult } from './solana/index.js'
 
 // Hyperliquid perpetuals — read + signed order placement
-export { HyperliquidClient } from './hyperliquid.js'
+export { HyperliquidClient, signL1Action, formatHlPerpPrice, toHlWire } from './hyperliquid.js'
 export type {
   HlMeta, HlUniverse, HlAssetCtx, HlL2Book, HlL2Level,
   HlPosition, HlAccountState, HlOrderResult, HlOrderStatus,

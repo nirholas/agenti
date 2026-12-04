@@ -7,8 +7,9 @@
  * Write endpoints (EVM private key required):
  *   placeOrder(), setLeverage(), closePosition(), cancelOrder()
  *
- * Signing: msgpack(action) + nonce + vault byte → keccak256 → EIP-712 phantom-agent
- * Ref: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api
+ * Signing: msgpack(action) + nonce + vault byte → keccak256 → EIP-712 phantom agent
+ * under the "Exchange" domain, with source "a" on mainnet and "b" on testnet.
+ * Ref: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/signing
  */
 
 import { encode } from '@msgpack/msgpack'
@@ -94,6 +95,7 @@ export interface HlOrderStatus {
 export interface HlOrderResult {
   status: 'ok' | 'err'
   response?: { type: string; data?: { statuses: HlOrderStatus[] } }
+  /** The exchange's rejection reason when status is "err" */
   error?: string
 }
 
@@ -153,18 +155,26 @@ function buildActionHash(
   return keccak256(full)
 }
 
-async function signHlAction(
+/**
+ * Sign an L1 action (order, cancel, updateLeverage) the way the exchange verifies it.
+ *
+ * L1 actions use the "Exchange" domain. The "HyperliquidTransaction:*" names belong to
+ * user-signed actions such as usdSend, and signing an L1 action under one of them makes
+ * the exchange recover a different address and answer "User or API Wallet does not exist".
+ */
+export async function signL1Action(
   privateKey: `0x${string}`,
   action: unknown,
   nonce: number,
   vaultAddress: `0x${string}` | null = null,
+  isMainnet = true,
 ): Promise<{ r: `0x${string}`; s: `0x${string}`; v: number }> {
   const account = privateKeyToAccount(privateKey)
   const connectionId = buildActionHash(action, nonce, vaultAddress)
 
   const sig = await account.signTypedData({
     domain: {
-      name: 'HyperliquidTransaction:Agent',
+      name: 'Exchange',
       version: '1',
       chainId: 1337,
       verifyingContract: '0x0000000000000000000000000000000000000000',
@@ -176,11 +186,36 @@ async function signHlAction(
       ],
     },
     primaryType: 'Agent',
-    message: { source: 'a', connectionId },
+    message: { source: isMainnet ? 'a' : 'b', connectionId },
   })
 
   const { r, s, v } = parseSignature(sig)
   return { r, s, v: Number(v) }
+}
+
+// ---------------------------------------------------------------------------
+// Internal: wire formatting
+// ---------------------------------------------------------------------------
+
+/** Perp prices allow at most this many decimals minus the asset's szDecimals. */
+const PERP_MAX_DECIMALS = 6
+
+/**
+ * Format a number for the wire. The exchange hashes the exact string it receives,
+ * so "3000.0" and "3000" produce different signatures: trailing zeros are dropped.
+ */
+export function toHlWire(x: number, decimals: number): string {
+  const fixed = x.toFixed(decimals)
+  const trimmed = fixed.includes('.') ? fixed.replace(/\.?0+$/, '') : fixed
+  return trimmed === '-0' ? '0' : trimmed
+}
+
+/**
+ * Format a perp price: at most 5 significant figures and at most
+ * 6 - szDecimals decimals, the same rounding the official SDK applies.
+ */
+export function formatHlPerpPrice(px: number, szDecimals: number): string {
+  return toHlWire(Number(px.toPrecision(5)), Math.max(0, PERP_MAX_DECIMALS - szDecimals))
 }
 
 // ---------------------------------------------------------------------------
@@ -189,6 +224,7 @@ async function signHlAction(
 
 export class HyperliquidClient {
   private readonly apiUrl: string
+  private readonly isMainnet: boolean
   private metaCache: HlMeta | null = null
   private indexCache = new Map<string, number>()
   private decimalsCache = new Map<string, number>()
@@ -197,6 +233,7 @@ export class HyperliquidClient {
     private readonly privateKey?: `0x${string}`,
     mainnet = true,
   ) {
+    this.isMainnet = mainnet
     this.apiUrl = mainnet
       ? 'https://api.hyperliquid.xyz'
       : 'https://api.hyperliquid-testnet.xyz'
@@ -225,8 +262,19 @@ export class HyperliquidClient {
   private async exchange(action: unknown): Promise<HlOrderResult> {
     if (!this.privateKey) throw new Error('Hyperliquid: privateKey required for writes')
     const nonce = Date.now()
-    const sig = await signHlAction(this.privateKey, action, nonce)
-    return this.post<HlOrderResult>('/exchange', { action, nonce, signature: sig })
+    const sig = await signL1Action(this.privateKey, action, nonce, null, this.isMainnet)
+    const raw = await this.post<{ status: 'ok' | 'err'; response?: unknown }>(
+      '/exchange',
+      { action, nonce, signature: sig },
+    )
+    // On a rejection the exchange puts the reason in `response` as a plain string.
+    if (raw.status !== 'ok') {
+      return {
+        status: 'err',
+        error: typeof raw.response === 'string' ? raw.response : JSON.stringify(raw.response ?? null),
+      }
+    }
+    return raw as HlOrderResult
   }
 
   // ---- Read API ----
@@ -312,7 +360,10 @@ export class HyperliquidClient {
 
   async setLeverage(coin: string, leverage: number, isCross = true): Promise<void> {
     const assetIdx = await this.getAssetIndex(coin)
-    await this.exchange({ type: 'updateLeverage', asset: assetIdx, isCross, leverage })
+    const result = await this.exchange({ type: 'updateLeverage', asset: assetIdx, isCross, leverage })
+    if (result.status !== 'ok') {
+      throw new Error(`Hyperliquid: could not set ${coin} leverage to ${leverage}x: ${result.error}`)
+    }
   }
 
   async placeOrder(params: HlOrderParams): Promise<HlOrderResult> {
@@ -327,14 +378,19 @@ export class HyperliquidClient {
     }
 
     const coinSize = params.sizeUsd / midPrice
-    const szStr = coinSize.toFixed(szDecimals)
+    const szStr = toHlWire(coinSize, szDecimals)
+    if (Number(szStr) <= 0) {
+      throw new Error(
+        `Hyperliquid: $${params.sizeUsd} of ${params.coin} is too small, it rounds to 0 at ${szDecimals} size decimals`,
+      )
+    }
 
     // IOC with aggressive price → behaves like a market order
     const slippage = (params.slippagePct ?? 1) / 100
     const pxRaw = params.isBuy
       ? midPrice * (1 + slippage)
       : midPrice * (1 - slippage)
-    const pxStr = pxRaw.toFixed(Math.min(szDecimals + 1, 6))
+    const pxStr = formatHlPerpPrice(pxRaw, szDecimals)
 
     const action = {
       type: 'order',
@@ -374,7 +430,7 @@ export class HyperliquidClient {
 
     const isBuy = szi < 0
     const pxRaw = isBuy ? midPrice * 1.02 : midPrice * 0.98
-    const pxStr = pxRaw.toFixed(Math.min(szDecimals + 1, 6))
+    const pxStr = formatHlPerpPrice(pxRaw, szDecimals)
 
     const action = {
       type: 'order',
@@ -382,7 +438,7 @@ export class HyperliquidClient {
         a: assetIdx,
         b: isBuy,
         p: pxStr,
-        s: Math.abs(szi).toFixed(szDecimals),
+        s: toHlWire(Math.abs(szi), szDecimals),
         r: true,
         t: { limit: { tif: 'Ioc' } },
       }],
