@@ -18,7 +18,7 @@ export function agentiTools(config: AgentiToolsConfig): Record<string, any> {
     agentiPay: tool({
       description:
         'Make an HTTP request and automatically pay if the server requires x402 cryptocurrency payment (HTTP 402)',
-      parameters: z.object({
+      inputSchema: z.object({
         url: z.string().describe('The URL to request'),
         method: z.enum(['GET', 'POST', 'PUT', 'DELETE']).optional().default('GET'),
         body: z.string().optional().describe('JSON body for POST/PUT requests'),
@@ -36,7 +36,7 @@ export function agentiTools(config: AgentiToolsConfig): Record<string, any> {
 
     agentiBalance: tool({
       description: 'Get the current USDC and SOL balances of the agent wallet',
-      parameters: z.object({}),
+      inputSchema: z.object({}),
       execute: async () => {
         const balances = await client.balance()
         return { balances }
@@ -45,7 +45,7 @@ export function agentiTools(config: AgentiToolsConfig): Record<string, any> {
 
     agentiReceive: tool({
       description: 'Create a payment invoice so another party can send funds to this agent',
-      parameters: z.object({
+      inputSchema: z.object({
         amount: z.number().describe('Amount to request'),
         token: z.string().describe('Token symbol, e.g. USDC'),
         chain: z.string().describe('Chain name, e.g. base, solana'),
