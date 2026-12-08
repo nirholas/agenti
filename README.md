@@ -55,6 +55,13 @@ The domain is `agenti.cash`. The name is the mission.
 > ```bash
 > git clone https://github.com/nirholas/agenti && cd agenti && pnpm install && pnpm build
 > ```
+>
+> Then confirm it works end to end. This starts the MCP server over stdio,
+> lists its tools and fetches a live price (no wallet or key needed):
+>
+> ```bash
+> pnpm --filter @agenti/examples run 22
+> ```
 
 ---
 
