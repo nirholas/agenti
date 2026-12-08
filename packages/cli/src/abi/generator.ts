@@ -1,10 +1,6 @@
-import fs from 'fs'
-import path from 'path'
-import { fileURLToPath } from 'url'
+import { MCP_SERVER_TEMPLATE } from '../templates/mcp-server.js'
 import type { AbiItem, AbiParameter, ParsedFunction } from './parser.js'
 import { parseFunctions, solidityTypeToZod, toSnakeCase, toPascalCase } from './parser.js'
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const VIEM_CHAINS: Record<string, { import: string; name: string; rpc: string }> = {
   mainnet: { import: 'mainnet', name: 'mainnet', rpc: 'https://eth.llamarpc.com' },
@@ -30,27 +26,26 @@ export function generateMcpServer(abi: AbiItem[], options: GeneratorOptions): st
   const rpc = options.rpc ?? chainConfig.rpc
   const contractName = options.contractName ?? deriveContractName(options.contractAddress)
 
-  const templatePath = path.resolve(__dirname, '../templates/mcp-server.ts.template')
-  let template = fs.readFileSync(templatePath, 'utf-8')
-
   const functions = parseFunctions(abi)
-  const toolsCode = functions.map((fn) => generateTool(fn, contractName)).join('\n\n')
+  const overloads = new Map<string, number>()
+  for (const fn of functions) overloads.set(fn.name, (overloads.get(fn.name) ?? 0) + 1)
+  const toolsCode = functions
+    .map((fn) => generateTool(fn, contractName, (overloads.get(fn.name) ?? 0) > 1))
+    .join('\n\n')
 
-  template = template
-    .replace(/{{CONTRACT_ADDRESS}}/g, options.contractAddress)
-    .replace(/{{CHAIN}}/g, chain)
-    .replace(/{{DEFAULT_RPC}}/g, rpc)
-    .replace(/{{VIEM_CHAIN_IMPORT}}/g, chainConfig!.import)
-    .replace(/{{VIEM_CHAIN_NAME}}/g, chainConfig!.name)
-    .replace(/{{CONTRACT_NAME}}/g, contractName)
-    .replace(/{{ABI_JSON}}/g, JSON.stringify(abi, null, 2))
-    .replace(/{{TOOLS}}/g, toolsCode)
-
-  return template
+  return MCP_SERVER_TEMPLATE
+    .replace(/{{CONTRACT_ADDRESS}}/g, () => options.contractAddress)
+    .replace(/{{CHAIN}}/g, () => chain)
+    .replace(/{{DEFAULT_RPC}}/g, () => rpc)
+    .replace(/{{VIEM_CHAIN_IMPORT}}/g, () => chainConfig!.import)
+    .replace(/{{VIEM_CHAIN_NAME}}/g, () => chainConfig!.name)
+    .replace(/{{CONTRACT_NAME}}/g, () => contractName)
+    .replace(/{{ABI_JSON}}/g, () => JSON.stringify(abi, null, 2))
+    .replace(/{{TOOLS}}/g, () => toolsCode)
 }
 
-function generateTool(fn: ParsedFunction, contractName: string): string {
-  const toolName = toSnakeCase(fn.name)
+function generateTool(fn: ParsedFunction, contractName: string, overloaded: boolean): string {
+  const toolName = overloaded ? `${toSnakeCase(fn.name)}_${overloadSuffix(fn.inputs)}` : toSnakeCase(fn.name)
   const description = buildDescription(fn, contractName)
   const schemaEntries = buildSchemaEntries(fn)
   const paramsDestructure = fn.inputs.length
@@ -73,6 +68,14 @@ function generateTool(fn: ParsedFunction, contractName: string): string {
 ${body}
   }
 )`
+}
+
+/** MCP tool names must be unique, so overloads are told apart by their parameter types. */
+function overloadSuffix(inputs: AbiParameter[]): string {
+  if (inputs.length === 0) return 'no_args'
+  return inputs
+    .map((p) => p.type.replace(/\[\]/g, '_array').replace(/\[(\d+)\]/g, '_$1').replace(/[^a-zA-Z0-9_]/g, '_'))
+    .join('_')
 }
 
 function buildDescription(fn: ParsedFunction, contractName: string): string {

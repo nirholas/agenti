@@ -36,7 +36,8 @@ export async function runGenerate(source: string, options: GenerateOptions): Pro
     name: contractName ? contractName.toLowerCase().replace(/\s+/g, '-') + '-mcp' : 'contract-mcp',
     version: '1.0.0',
     type: 'module',
-    scripts: { start: 'node --loader ts-node/esm server.ts' },
+    engines: { node: '>=22.18.0' },
+    scripts: { start: 'node server.ts' },
     dependencies: {
       '@modelcontextprotocol/sdk': '^1.10.0',
       viem: '^2.21.0',
