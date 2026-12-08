@@ -1,6 +1,6 @@
 # @agenti/mcp
 
-An MCP server that gives Claude, or any MCP client, a crypto wallet. 58 tools
+An MCP server that gives Claude, or any MCP client, a crypto wallet. 118 tools
 covering payments, balances, market data, Solana trading, and pump.fun.
 
 ## Install
