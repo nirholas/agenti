@@ -2,16 +2,10 @@ import fs from 'fs'
 import path from 'path'
 import type { AbiItem } from './parser.js'
 
-const ETHERSCAN_ENDPOINTS: Record<string, string> = {
-  eth: 'https://api.etherscan.io/api',
-  mainnet: 'https://api.etherscan.io/api',
-  base: 'https://api.basescan.org/api',
-  arbitrum: 'https://api.arbiscan.io/api',
-  optimism: 'https://api-optimistic.etherscan.io/api',
-  polygon: 'https://api.polygonscan.com/api',
-  bsc: 'https://api.bscscan.com/api',
-  avalanche: 'https://api.snowtrace.io/api',
-}
+// Etherscan API V2 serves every EVM chain from one endpoint, selected by chain
+// id, and rejects requests without an API key. The per-chain V1 endpoints
+// (api.basescan.org, api.arbiscan.io, ...) have been shut down.
+const ETHERSCAN_V2_ENDPOINT = 'https://api.etherscan.io/v2/api'
 
 const SOURCIFY_CHAIN_IDS: Record<string, number> = {
   eth: 1,
@@ -44,14 +38,15 @@ export async function fetchAbi(source: string, chain = 'mainnet'): Promise<AbiIt
     return Array.isArray(parsed) ? parsed : (parsed as { abi: AbiItem[] }).abi
   }
 
-  // Contract address — try Etherscan → Sourcify → 4byte
+  // Contract address. Sourcify needs no key and resolves proxies to their
+  // implementation ABI, so it goes first; Etherscan V2 is the keyed fallback.
   if (!ADDRESS_RE.test(source)) {
     throw new Error(`Invalid source: "${source}". Must be a file path, URL, or 0x address.`)
   }
 
   const abi =
-    (await tryEtherscan(source, chain)) ??
     (await trySourcify(source, chain)) ??
+    (await tryEtherscan(source, chain)) ??
     null
 
   if (!abi) {
@@ -65,19 +60,20 @@ export async function fetchAbi(source: string, chain = 'mainnet'): Promise<AbiIt
 }
 
 async function tryEtherscan(address: string, chain: string): Promise<AbiItem[] | null> {
-  const apiUrl = ETHERSCAN_ENDPOINTS[chain]
-  if (!apiUrl) return null
+  const chainId = SOURCIFY_CHAIN_IDS[chain]
+  const apiKey = process.env['ETHERSCAN_API_KEY']
+  if (!chainId || !apiKey) return null
 
-  const apiKey = process.env['ETHERSCAN_API_KEY'] ?? ''
   const params = new URLSearchParams({
+    chainid: String(chainId),
     module: 'contract',
     action: 'getabi',
     address,
-    ...(apiKey ? { apikey: apiKey } : {}),
+    apikey: apiKey,
   })
 
   try {
-    const res = await fetch(`${apiUrl}?${params}`)
+    const res = await fetch(`${ETHERSCAN_V2_ENDPOINT}?${params}`)
     if (!res.ok) return null
     const data = (await res.json()) as { status: string; result: string }
     if (data.status !== '1') return null
@@ -87,23 +83,39 @@ async function tryEtherscan(address: string, chain: string): Promise<AbiItem[] |
   }
 }
 
+const SOURCIFY_V2 = 'https://sourcify.dev/server/v2/contract'
+
+interface SourcifyContract {
+  abi?: AbiItem[]
+  proxyResolution?: { isProxy?: boolean; implementations?: Array<{ address: string }> }
+}
+
+async function sourcifyContract(chainId: number, address: string): Promise<SourcifyContract | null> {
+  try {
+    const res = await fetch(`${SOURCIFY_V2}/${chainId}/${address}?fields=abi,proxyResolution`)
+    if (!res.ok) return null
+    return (await res.json()) as SourcifyContract
+  } catch {
+    return null
+  }
+}
+
 async function trySourcify(address: string, chain: string): Promise<AbiItem[] | null> {
   const chainId = SOURCIFY_CHAIN_IDS[chain]
   if (!chainId) return null
 
-  const base = 'https://sourcify.dev/server'
-  for (const matchType of ['full_match', 'partial_match']) {
-    try {
-      const res = await fetch(`${base}/files/${matchType}/${chainId}/${address}`)
-      if (!res.ok) continue
-      const files = (await res.json()) as Array<{ name: string; content: string }>
-      const meta = files.find((f) => f.name === 'metadata.json')
-      if (!meta) continue
-      const metadata = JSON.parse(meta.content) as { output?: { abi?: AbiItem[] } }
-      if (metadata.output?.abi) return metadata.output.abi
-    } catch {
-      continue
-    }
+  const contract = await sourcifyContract(chainId, address)
+  if (!contract) return null
+
+  // A proxy's own ABI is only its admin surface. Callers want the functions of
+  // the contract behind it, which are served from the proxy address.
+  const implementation = contract.proxyResolution?.isProxy
+    ? contract.proxyResolution.implementations?.[0]?.address
+    : undefined
+  if (implementation) {
+    const behind = await sourcifyContract(chainId, implementation)
+    if (behind?.abi?.length) return behind.abi
   }
-  return null
+
+  return contract.abi?.length ? contract.abi : null
 }
