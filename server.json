@@ -1,0 +1,44 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.nirholas/agenti",
+  "title": "agenti",
+  "description": "Wallets, x402 payments, market data and Solana tools for AI agents. 118 tools.",
+  "version": "0.1.0",
+  "websiteUrl": "https://agenti.cash",
+  "repository": {
+    "url": "https://github.com/nirholas/agenti",
+    "source": "github",
+    "id": "253370253",
+    "subfolder": "packages/mcp"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@agenti/mcp",
+      "version": "0.1.0",
+      "runtimeHint": "npx",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "AGENTI_EVM_PRIVATE_KEY",
+          "description": "0x-prefixed EVM private key. Needed only for tools that sign or pay on EVM chains. Read-only tools work without it.",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "AGENTI_SOLANA_PRIVATE_KEY",
+          "description": "Hex-encoded 64-byte Solana secret key. Needed only for Solana tools that sign or pay.",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "SOLANA_RPC_URL",
+          "description": "Solana RPC endpoint. Defaults to a public endpoint.",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}
