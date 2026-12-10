@@ -822,7 +822,7 @@ Agenti is built on open standards, not proprietary rails. Everything is auditabl
 | [x402](https://github.com/coinbase/x402) | HTTP-native payment protocol | Triggering and settling payments from `pay()` |
 | [EIP-3009](https://eips.ethereum.org/EIPS/eip-3009) | Gasless ERC-20 transfers via signature | EVM payments without needing ETH for gas |
 | [EIP-712](https://eips.ethereum.org/EIPS/eip-712) | Typed structured data signing | Signing payment authorizations safely |
-| [ERC-8004](https://erc8004.agency) | On-chain AI agent identity as ERC-721 NFT | Linking wallets to on-chain agent identities |
+| [ERC-8004](https://eips.ethereum.org/EIPS/eip-8004) | On-chain AI agent identity as ERC-721 NFT | Linking wallets to on-chain agent identities |
 | [MCP](https://modelcontextprotocol.io) | Model Context Protocol | Exposing payment tools to any LLM client |
 | [BIP-44](https://github.com/bitcoin/bips/blob/master/bip-0044.mediawiki) | HD wallet derivation paths | Deterministic wallet generation from seed |
 | [W3C DID](https://www.w3.org/TR/did-core/) | Decentralized identifiers | Agent identity (v0.3) |
@@ -976,7 +976,7 @@ Open an issue or a PR, or see https://agenti.cash.
 These open standards and tools form the broader ecosystem agenti is part of:
 
 - [x402](https://github.com/coinbase/x402), the HTTP payment protocol agenti is built on
-- [ERC-8004](https://erc8004.agency), on-chain agent identity standard
+- [ERC-8004](https://eips.ethereum.org/EIPS/eip-8004), on-chain agent identity standard
 - [Model Context Protocol](https://modelcontextprotocol.io), the tool protocol agenti's MCP server implements
 - [pump.fun Agent Payments](https://pump.fun): Solana agent payment program
 - [Viem](https://viem.sh), the EVM library powering agenti's EVM wallet and signing
