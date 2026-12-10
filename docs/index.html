@@ -1,12 +1,124 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>agenti documentation</title>
-<meta name="description" content="Give AI agents the ability to use cryptocurrency">
-<meta property="og:title" content="agenti documentation">
-<meta property="og:description" content="Give AI agents the ability to use cryptocurrency">
+<title>agenti: MCP server and SDK that give AI agents wallets and x402 payments</title>
+<meta name="description" content="agenti is an MCP server and TypeScript SDK that give AI agents their own crypto wallet, so they can pay x402 APIs, check balances, receive USDC and trade on Solana. Works with Claude, Cursor, Windsurf and any MCP client.">
+<link rel="canonical" href="https://agenti.cash/">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="agenti">
+<meta property="og:url" content="https://agenti.cash/">
+<meta property="og:title" content="agenti: MCP server and SDK that give AI agents wallets and x402 payments">
+<meta property="og:description" content="agenti is an MCP server and TypeScript SDK that give AI agents their own crypto wallet, so they can pay x402 APIs, check balances, receive USDC and trade on Solana. Works with Claude, Cursor, Windsurf and any MCP client.">
+<meta property="og:image" content="https://agenti.cash/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="agenti: MCP server and SDK that give AI agents wallets and x402 payments">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="agenti: MCP server and SDK that give AI agents wallets and x402 payments">
+<meta name="twitter:description" content="agenti is an MCP server and TypeScript SDK that give AI agents their own crypto wallet, so they can pay x402 APIs, check balances, receive USDC and trade on Solana. Works with Claude, Cursor, Windsurf and any MCP client.">
+<meta name="twitter:image" content="https://agenti.cash/og.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>&#128230;</text></svg>">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://agenti.cash/#website",
+      "url": "https://agenti.cash/",
+      "name": "agenti",
+      "description": "agenti is an MCP server and TypeScript SDK that give AI agents their own crypto wallet, so they can pay x402 APIs, check balances, receive USDC and trade on Solana. Works with Claude, Cursor, Windsurf and any MCP client.",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": "https://agenti.cash/#software",
+      "name": "agenti",
+      "description": "agenti is an MCP server and TypeScript SDK that give AI agents their own crypto wallet, so they can pay x402 APIs, check balances, receive USDC and trade on Solana. Works with Claude, Cursor, Windsurf and any MCP client.",
+      "url": "https://agenti.cash/",
+      "codeRepository": "https://github.com/nirholas/agenti",
+      "programmingLanguage": "TypeScript",
+      "author": {
+        "@type": "Person",
+        "name": "nirholas",
+        "url": "https://github.com/nirholas"
+      },
+      "isPartOf": {
+        "@id": "https://agenti.cash/#website"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is agenti?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "An MCP server and TypeScript SDK that give an AI agent a wallet, so it can pay x402 APIs, receive payments, check balances, read market data and trade on Solana. The MCP server registers 118 tools."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I install it?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The packages are not on npm yet. Clone the repository, run pnpm install and pnpm build, then point your MCP client at packages/mcp/dist/bin.js. You need Node.js 22.20 or newer (or 24.5+) and pnpm 9."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does it need an API key?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "agenti has no account or API key. Read-only market tools need no key. Tools that move money need a wallet key in the server environment (AGENTI_EVM_PRIVATE_KEY or AGENTI_SOLANA_PRIVATE_KEY). A few tools use optional third-party keys: HELIUS_API_KEY, BITREFILL_API_KEY and BSCSCAN_API_KEY."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What does it cost?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The repository adds no fee of its own. A payment goes to the seller of the resource. On EVM the payer signs an EIP-3009 authorization and the facilitator pays the gas. On Solana the payer submits the transfer, so the wallet needs a little SOL for network fees."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is it open source?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The code is public, but the LICENSE file says all rights reserved and grants no open-source license. The package manifests declare Apache-2.0, which conflicts with it. Treat the LICENSE file as governing and ask before reusing the code."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can the model see my private key?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Not by default. The MCP server reads keys from its own environment, the evm_private_key and mnemonic tool parameters are not advertised, and tools that would return a new private key or seed phrase are disabled unless AGENTI_MCP_ALLOW_SECRETS=1 is set."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I stop an agent from overspending?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Pass maxAmount to agent.pay() or max_amount to the pay and call_mcp_tool MCP tools. Without a limit, the SDK pays only well-known stablecoins and at most 1 USD per payment, the default of the reference x402 client."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Which chains work?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Base and Solana are the primary paths. The SDK can pay any EVM chain a conformant x402 server asks for, and the self-hosted facilitator settles Ethereum, Base, Arbitrum, Polygon and Solana."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{--bg:#0b0d12;--panel:#12151d;--panel2:#161a24;--line:#242a38;--fg:#e7eaf3;
@@ -55,74 +167,77 @@ table{border-collapse:collapse;width:100%;font-size:14px;display:block;overflow-
 th,td{border:1px solid var(--line);padding:9px 12px;text-align:left}
 th{background:var(--panel2)}
 footer.site{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);font-size:13.5px}
+.faq details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:10px}
+.faq summary{cursor:pointer;font-weight:600}
+.faq summary:hover{color:var(--accent)}
+.faq p{margin:10px 0 0;color:var(--muted)}
 .badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .badge{border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:12px;color:var(--muted)}
 </style></head><body>
 <header class="site"><div class="wrap">
-  <a class="brand" href="./index.html">agenti <span>docs</span></a>
+  <a class="brand" href="./">agenti <span>docs</span></a>
   <nav class="top">
-    <a href="#start">Get started</a><a href="#examples">Examples</a>
+    <a href="#start">Get started</a><a href="#mcp">MCP server</a><a href="#faq">FAQ</a>
     <a href="./getting-started.md">Guide</a>
     <a href="https://github.com/nirholas/agenti">GitHub</a>
   </nav>
 </div></header>
 <div class="wrap">
+<main>
 <section class="hero" style="border:0">
   <span class="eyebrow">nirholas / agenti</span>
   <h1>agenti</h1>
-  <p class="lede">Give AI agents the ability to use cryptocurrency</p>
-  <div class="badges"><span class="badge">SEE LICENSE IN LICENSE</span></div>
+  <p class="lede"><strong>agenti is an MCP server and TypeScript SDK that give AI agents their own crypto wallet</strong>, so they can pay x402 APIs, check balances, receive USDC and trade on Solana. It works with Claude, Cursor, Windsurf and any MCP client, and has adapters for LangChain, the Vercel AI SDK and ElizaOS.</p>
   <div class="cta">
     <a class="btn" href="#start">Get started</a>
     <a class="btn ghost" href="https://github.com/nirholas/agenti">View source</a>
   </div>
-  <div class="install"><code>npm install @agenti/sdk @pump-fun/pump-sdk @pump-fun/pump-swap-sdk @pump-fun/agent-payments-sdk</code><button class="copy" type="button">Copy</button></div>
+  <div class="install"><code>git clone https://github.com/nirholas/agenti &amp;&amp; cd agenti &amp;&amp; pnpm install &amp;&amp; pnpm build</code><button class="copy" type="button">Copy</button></div>
+  <p class="sub" style="margin-top:12px">Not on npm yet. Needs Node.js 22.20 or newer (or 24.5+) and pnpm 9.</p>
 </section>
 
-<section id="features"><h2 class="sec">What it does</h2><p class="sub">Capabilities documented in this repository.</p><div class="grid"><div class="card"><h3>Vision</h3><p>See the <a href="https://github.com/nirholas/agenti#readme">full documentation</a> for details.</p></div><div class="card"><h3>Packages</h3><p>See the <a href="https://github.com/nirholas/agenti#readme">full documentation</a> for details.</p></div><div class="card"><h3>Give an agent a wallet</h3><p>See the <a href="https://github.com/nirholas/agenti#readme">full documentation</a> for details.</p></div><div class="card"><h3>Pay for anything</h3><p>See the <a href="https://github.com/nirholas/agenti#readme">full documentation</a> for details.</p></div><div class="card"><h3>Check balances</h3><p>See the <a href="https://github.com/nirholas/agenti#readme">full documentation</a> for details.</p></div><div class="card"><h3>Receive payments</h3><p>See the <a href="https://github.com/nirholas/agenti#readme">full documentation</a> for details.</p></div></div></section>
+<section id="features"><h2 class="sec">What it does</h2><p class="sub">Capabilities in this repository.</p><div class="grid">
+  <div class="card"><h3>Pay x402 APIs</h3><p><code>agent.pay(url)</code> answers a 402 by signing the payment with the agent's own wallet, then retries. Spend is capped with <code>maxAmount</code>.</p></div>
+  <div class="card"><h3>MCP server, 118 tools</h3><p>Wallet, payment, market-data and Solana tools for Claude, Cursor, Windsurf and other MCP clients.</p></div>
+  <div class="card"><h3>Check balances, receive USDC</h3><p><code>agent.balance()</code> reports USDC on Base and SOL. <code>agent.receive()</code> creates an invoice that expires in 30 minutes.</p></div>
+  <div class="card"><h3>Trade on Solana</h3><p>Buy and sell pump.fun coins on the bonding curve or the AMM, and watch for graduation.</p></div>
+  <div class="card"><h3>Charge for your own API</h3><p>Express, Next.js and Hono helpers return a 402, settle the payment, then run your handler. <code>@agenti/gateway</code> paywalls MCP tools.</p></div>
+  <div class="card"><h3>Self-hosted facilitator</h3><p>Verify and settle x402 payments on Ethereum, Base, Arbitrum, Polygon and Solana without a third party.</p></div>
+</div></section>
 
 <section id="start">
   <h2 class="sec">Get started</h2>
-  <p class="sub">Install it, then run your first command.</p>
-  <pre><code>npm install @agenti/sdk @pump-fun/pump-sdk @pump-fun/pump-swap-sdk @pump-fun/agent-payments-sdk</code></pre>
-  <table><thead><tr><th>Command</th><th>Runs</th></tr></thead><tbody><tr><td><code>npm run build</code></td><td><code>pnpm -r build</code></td></tr><tr><td><code>npm run dev</code></td><td><code>pnpm -r --parallel dev</code></td></tr><tr><td><code>npm run test</code></td><td><code>pnpm -r test</code></td></tr><tr><td><code>npm run typecheck</code></td><td><code>pnpm -r typecheck</code></td></tr></tbody></table>
+  <p class="sub">Build from a clone, then run a command that needs no wallet and no key.</p>
+  <pre><code>git clone https://github.com/nirholas/agenti.git
+cd agenti
+pnpm install
+pnpm build
+pnpm --filter @agenti/examples run 22</code></pre>
+  <p>The last command starts the MCP server over stdio, lists its tools and fetches a live Bitcoin price.</p>
+  <pre><code>import { agenti } from '@agenti/sdk'
+
+const agent = agenti({ evm: { privateKey: process.env.AGENT_KEY as `0x${string}` } })
+const response = await agent.pay('https://api.example.com/premium-data')</code></pre>
   <p><a href="./getting-started.md">Read the full getting started guide</a></p>
 </section>
 
-<section id="examples">
-  <h2 class="sec">Examples</h2>
-  <p class="sub">Taken directly from this repository's documentation.</p>
-  <pre><code>1. Agent sends request
-   GET https://api.example.com/data
+<section id="mcp">
+  <h2 class="sec">Add it to an MCP client</h2>
+  <p class="sub">Claude Code, from the clone you just built:</p>
+  <pre><code>claude mcp add agenti -- node "$PWD/packages/mcp/dist/bin.js"</code></pre>
+  <p>Claude Desktop, Cursor and Windsurf take an <code>mcpServers</code> entry with <code>command: node</code> and the same path. Wallet keys go in the server's <code>env</code> as <code>AGENTI_EVM_PRIVATE_KEY</code> and <code>AGENTI_SOLANA_PRIVATE_KEY</code>. Both are optional, and read-only tools work without them. The full configuration is in the <a href="https://github.com/nirholas/agenti#mcp-server-plug-into-any-llm">README</a>.</p>
+</section>
 
-2. Server responds with payment requirements
-   HTTP/1.1 402 Payment Required
-   Content-Type: application/json
-
-   {
-     &quot;x402Version&quot;: 1,
-     &quot;accepts&quot;: [{
-       &quot;scheme&quot;: &quot;exact&quot;,
-       &quot;network&quot;: &quot;base-mainnet&quot;,
-       &quot;maxAmountRequired&quot;: &quot;1000000&quot;,   // 1 USDC (6 decimals)
-       &quot;payTo&quot;: &quot;0x...&quot;,
-       &quot;asset&quot;: &quot;0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913&quot;,  // USDC on Base
-       &quot;maxTimeoutSeconds&quot;: 300
-     }]
-   }
-
-3. Agenti signs an EIP-3009 transferWithAuthorization
-   (gasless — no ETH required, no transaction to wait for)
-
-4. Agent retries with payment
-   GET https://api.example.com/data
-   X-Payment: &lt;base64-encoded signed authorization&gt;
-
-5. Facilitator verifies signature and settles on-chain
-   HTTP/1.1 200 OK
-
-   { &quot;data&quot;: &quot;...&quot; }</code></pre><pre><code>SOLANA_PRIVATE_KEY=&lt;your-key&gt; npx tsx examples/01-buy-a-coin.ts</code></pre><pre><code>ANTHROPIC_API_KEY=sk-... SOLANA_PRIVATE_KEY=&lt;key&gt; npx tsx examples/03-agent-buys.ts</code></pre>
-  <p><a href="./examples.md">More examples</a></p>
+<section id="faq" class="faq">
+  <h2 class="sec">FAQ</h2>
+    <details><summary>What is agenti?</summary><p>An MCP server and TypeScript SDK that give an AI agent a wallet, so it can pay x402 APIs, receive payments, check balances, read market data and trade on Solana. The MCP server registers 118 tools.</p></details>
+    <details><summary>How do I install it?</summary><p>The packages are not on npm yet. Clone the repository, run pnpm install and pnpm build, then point your MCP client at packages/mcp/dist/bin.js. You need Node.js 22.20 or newer (or 24.5+) and pnpm 9.</p></details>
+    <details><summary>Does it need an API key?</summary><p>agenti has no account or API key. Read-only market tools need no key. Tools that move money need a wallet key in the server environment (AGENTI_EVM_PRIVATE_KEY or AGENTI_SOLANA_PRIVATE_KEY). A few tools use optional third-party keys: HELIUS_API_KEY, BITREFILL_API_KEY and BSCSCAN_API_KEY.</p></details>
+    <details><summary>What does it cost?</summary><p>The repository adds no fee of its own. A payment goes to the seller of the resource. On EVM the payer signs an EIP-3009 authorization and the facilitator pays the gas. On Solana the payer submits the transfer, so the wallet needs a little SOL for network fees.</p></details>
+    <details><summary>Is it open source?</summary><p>The code is public, but the LICENSE file says all rights reserved and grants no open-source license. The package manifests declare Apache-2.0, which conflicts with it. Treat the LICENSE file as governing and ask before reusing the code.</p></details>
+    <details><summary>Can the model see my private key?</summary><p>Not by default. The MCP server reads keys from its own environment, the evm_private_key and mnemonic tool parameters are not advertised, and tools that would return a new private key or seed phrase are disabled unless AGENTI_MCP_ALLOW_SECRETS=1 is set.</p></details>
+    <details><summary>How do I stop an agent from overspending?</summary><p>Pass maxAmount to agent.pay() or max_amount to the pay and call_mcp_tool MCP tools. Without a limit, the SDK pays only well-known stablecoins and at most 1 USD per payment, the default of the reference x402 client.</p></details>
+    <details><summary>Which chains work?</summary><p>Base and Solana are the primary paths. The SDK can pay any EVM chain a conformant x402 server asks for, and the self-hosted facilitator settles Ethereum, Base, Arbitrum, Polygon and Solana.</p></details>
 </section>
 
 <section id="more">
@@ -130,14 +245,16 @@ footer.site{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--mut
   <div class="grid">
     <a class="card" href="https://github.com/nirholas/agenti#readme"><h3>Full README</h3><p>Complete reference documentation.</p></a>
     <a class="card" href="./getting-started.md"><h3>Getting started</h3><p>Install, configure, and run.</p></a>
-    <a class="card" href="./examples.md"><h3>Examples</h3><p>Copy-paste snippets that work.</p></a>
+    <a class="card" href="./examples.md"><h3>Examples</h3><p>Runnable snippets and the payment flow.</p></a>
     <a class="card" href="https://github.com/nirholas/agenti/issues"><h3>Issues</h3><p>Report a bug or request a feature.</p></a>
   </div>
 </section>
+</main>
 </div>
 <footer class="site"><div class="wrap">
   <a href="https://github.com/nirholas/agenti">github.com/nirholas/agenti</a>
-  &middot; Documentation generated from this repository's own README and manifest.
+  &middot; <a href="./llms.txt">llms.txt</a>
+  &middot; The repository is public, but its LICENSE reserves all rights.
 </div></footer>
 <script>
 document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',async()=>{
