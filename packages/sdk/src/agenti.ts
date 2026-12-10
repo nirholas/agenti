@@ -1,4 +1,4 @@
-import { generateWallet, walletFromKeys } from '@agenti/core'
+import { generateEVMWallet, generateSolanaWallet, walletFromKeys } from '@agenti/core'
 import type { AgentiWallet, Balance, Invoice, Chain } from '@agenti/core'
 import { pay } from './pay.js'
 import type { PayOptions } from './pay.js'
@@ -19,12 +19,22 @@ export interface AgentiInstance {
   receive(params: { amount: number; token: string; chain: Chain }): Promise<Invoice>
 }
 
+/**
+ * Builds the wallet from whichever keys the caller supplied. A half that has no
+ * key is generated fresh, so a Solana-only config keeps its Solana key (and its
+ * invoice address) instead of silently switching to a throwaway wallet.
+ */
+function walletFromConfig(config: AgentiConfig): AgentiWallet {
+  const evmKey = config.evm?.privateKey
+  const solanaKey = config.solana?.privateKey
+  if (evmKey) return walletFromKeys(evmKey, solanaKey)
+  const evm = generateEVMWallet()
+  if (solanaKey) return { evm, solana: walletFromKeys(evm.privateKey, solanaKey).solana }
+  return { evm, solana: generateSolanaWallet() }
+}
+
 export function agenti(config: AgentiConfig = {}): AgentiInstance {
-  const wallet =
-    config.wallet ??
-    (config.evm?.privateKey
-      ? walletFromKeys(config.evm.privateKey, config.solana?.privateKey)
-      : generateWallet())
+  const wallet = config.wallet ?? walletFromConfig(config)
 
   return {
     wallet,
