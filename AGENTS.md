@@ -4,12 +4,12 @@ Operating notes for AI coding agents (Claude Code, Codex, Cursor, Copilot and ot
 
 ## What this repository is
 
-Give any AI agent a crypto wallet. Agents deserve access to money.  Pay x402 APIs, receive USDC, check balances - autonomously. Works with Claude, LangChain, AutoGen, CrewAI, and any MCP client. EVM + Solana.
+agenti is an MCP server and TypeScript SDK that give AI agents their own crypto wallet, so they can pay x402 APIs, check balances, receive USDC and trade on Solana. Works with Claude, Cursor, Windsurf and any MCP client, with LangChain, Vercel AI SDK and ElizaOS adapters. EVM and Solana. Not on npm yet: install from a clone (pnpm install && pnpm build).
 
 - Homepage: https://agenti.cash
 - Source: https://github.com/nirholas/agenti
 - Primary language: TypeScript
-- License: Other (see the LICENSE file)
+- License: all rights reserved (see the LICENSE file). Package manifests say Apache-2.0, which conflicts; do not change either without the owner.
 
 ## Repository layout
 
@@ -26,7 +26,10 @@ Give any AI agent a crypto wallet. Agents deserve access to money.  Pay x402 API
 
 ```bash
 pnpm install
+pnpm build   # tests in mcp, gateway and a2a import the built dist of sibling packages
 ```
+
+Node.js 22.20 or newer (or 24.5+) and pnpm 9 are required (`engines` in `package.json`).
 
 ## Commands
 
