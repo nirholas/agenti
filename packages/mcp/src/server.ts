@@ -32,6 +32,21 @@ import type { EVMWallet, SolanaWallet } from '@agenti/core'
 import { TOOLS as MARKET_TOOLS, createToolContext as createMarketContext, configFromEnv as marketConfigFromEnv, toText as marketToText, clipText as marketClip } from '@agenti/market'
 import { connectMcp, connectPaidMcp } from './paid-mcp.js'
 import { evmKeyParam, mnemonicParam, resolveEvmKey, resolveMnemonic, secretsAllowed, assertMaySurfaceSecrets } from './secrets.js'
+import { FUND_MOVING_TOOLS, PolicyGuard, policyGuardFromEnv, WRAPPED_SOL_MINT, type ActionIntent, type FundMovingTool } from './policy.js'
+
+/** Describe what an action spends: SOL (native or wrapped) counts as SOL, anything else as that token. */
+function spendOf(token: string | undefined, amount: number): Pick<ActionIntent, 'solSpent' | 'tokenSpent'> {
+  return !token || token === WRAPPED_SOL_MINT ? { solSpent: amount } : { tokenSpent: { token, amount } }
+}
+
+export interface CreateServerOptions {
+  /**
+   * Pre-trade policy guard. Defaults to the policy in AGENTI_POLICY or
+   * AGENTI_POLICY_FILE; pass null to run without one. An invalid policy
+   * throws here, so the server never starts unguarded by mistake.
+   */
+  policy?: PolicyGuard | null
+}
 
 /** Wallets for paying x402 challenges, from the server environment. */
 function paymentWallets(evmKeyArg: string | undefined): { evm?: EVMWallet; solana?: SolanaWallet } {
@@ -49,16 +64,30 @@ function paymentWallets(evmKeyArg: string | undefined): { evm?: EVMWallet; solan
   return wallets
 }
 
-export function createServer(): McpServer {
+export function createServer(options: CreateServerOptions = {}): McpServer {
   const server = new McpServer({
     name: 'agenti',
     version: '0.1.0',
   })
 
+  const guard = options.policy !== undefined ? options.policy : policyGuardFromEnv()
+  const enforce = (intent: ActionIntent): void => guard?.enforce(intent)
+  const fundMoving = new Set<string>(FUND_MOVING_TOOLS)
+
   const registeredNames: string[] = []
   const originalTool = server.tool.bind(server) as (...a: unknown[]) => unknown
   ;(server as unknown as { tool: (...a: unknown[]) => unknown }).tool = (...a: unknown[]) => {
-    registeredNames.push(a[0] as string)
+    const name = a[0] as string
+    registeredNames.push(name)
+    // Every fund-moving tool passes the tool-level policy check before its
+    // handler runs, so a tool cannot skip the policy by forgetting to call it.
+    if (guard && fundMoving.has(name)) {
+      const handler = a[a.length - 1] as (...args: unknown[]) => unknown
+      a[a.length - 1] = async (...args: unknown[]) => {
+        guard.enforceTool(name as FundMovingTool)
+        return handler(...args)
+      }
+    }
     return originalTool(...a)
   }
 
@@ -139,6 +168,7 @@ export function createServer(): McpServer {
         ),
     },
     async ({ url, evm_private_key, method, body, max_amount }) => {
+      const cap = guard ? guard.paymentCap('pay', max_amount) : max_amount
       const privateKey = resolveEvmKey(evm_private_key)
 
       if (!privateKey) throw new Error('EVM private key required: set AGENTI_EVM_PRIVATE_KEY in the MCP server environment')
@@ -153,7 +183,7 @@ export function createServer(): McpServer {
 
       const init: PayOptions = { method }
       if (body) { init.body = body; init.headers = { 'Content-Type': 'application/json' } }
-      if (max_amount) init.maxAmount = max_amount
+      if (cap) init.maxAmount = cap
       const response = await agent.pay(url, init)
 
       const text = await response.text()
@@ -539,6 +569,7 @@ export function createServer(): McpServer {
       ...evmKeyParam(),
     },
     async ({ token_address, to, amount, decimals, evm_private_key }) => {
+      enforce({ tool: 'bnb_transfer', tokens: [token_address], tokenSpent: { token: token_address, amount: Number(amount) }, recipient: to })
       const privateKey = resolveEvmKey(evm_private_key)
       if (!privateKey) throw new Error('EVM private key required: set AGENTI_EVM_PRIVATE_KEY in the MCP server environment')
 
@@ -613,6 +644,7 @@ export function createServer(): McpServer {
       ...evmKeyParam(),
     },
     async ({ token_in, token_out, amount_in, decimals_in, slippage_bps, evm_private_key }) => {
+      enforce({ tool: 'bnb_swap', tokens: [token_in, token_out], tokenSpent: { token: token_in, amount: Number(amount_in) }, slippageBps: slippage_bps })
       const privateKey = resolveEvmKey(evm_private_key)
       if (!privateKey) throw new Error('EVM private key required: set AGENTI_EVM_PRIVATE_KEY in the MCP server environment')
 
@@ -712,6 +744,7 @@ export function createServer(): McpServer {
       priority_level: z.enum(['low', 'medium', 'high', 'very-high']).default('medium').describe('Transaction priority level affecting fee and inclusion speed'),
     },
     async ({ input_mint, output_mint, amount, slippage_bps, priority_level }) => {
+      enforce({ tool: 'solana_swap', tokens: [input_mint, output_mint], ...spendOf(input_mint, amount), slippageBps: slippage_bps })
       const { Keypair } = await import('@solana/web3.js')
       const { createSolanaAgentKit } = await import('@agenti/sdk')
 
@@ -740,6 +773,7 @@ export function createServer(): McpServer {
       priority_level: z.enum(['low', 'medium', 'high', 'very-high']).default('medium').describe('Transaction priority level affecting fee and inclusion speed'),
     },
     async ({ to, amount, mint, priority_level }) => {
+      enforce({ tool: 'solana_transfer', ...(mint ? { tokens: [mint] } : {}), ...spendOf(mint, amount), recipient: to })
       const {
         Keypair, PublicKey, Connection, Transaction, SystemProgram, LAMPORTS_PER_SOL, ComputeBudgetProgram,
       } = await import('@solana/web3.js')
@@ -851,6 +885,7 @@ export function createServer(): McpServer {
       amount: z.number().positive().describe('Amount of SOL to stake'),
     },
     async ({ amount }) => {
+      enforce({ tool: 'solana_stake', solSpent: amount })
       const { Keypair } = await import('@solana/web3.js')
       const { createSolanaAgentKit } = await import('@agenti/sdk')
 
@@ -1300,6 +1335,7 @@ export function createServer(): McpServer {
       priority_fee: z.number().int().min(0).default(0).describe('Priority fee tip in lamports for faster inclusion'),
     },
     async ({ mint, sol_amount, slippage, priority_fee }) => {
+      enforce({ tool: 'pump_buy', tokens: [mint], solSpent: sol_amount, slippageBps: Math.round(slippage * 100) })
       const { Keypair, Connection } = await import('@solana/web3.js')
       const { buy } = await import('@agenti/sdk')
 
@@ -1329,6 +1365,7 @@ export function createServer(): McpServer {
       slippage: z.number().min(1).max(50).default(5).describe('Slippage tolerance in percent (default 5)'),
     },
     async ({ mint, token_amount, slippage }) => {
+      enforce({ tool: 'pump_sell', tokens: [mint], tokenSpent: { token: mint, amount: token_amount }, slippageBps: Math.round(slippage * 100) })
       const { Keypair, Connection } = await import('@solana/web3.js')
       const { sell } = await import('@agenti/sdk')
 
@@ -1441,14 +1478,22 @@ export function createServer(): McpServer {
         return { content: [{ type: 'text', text: JSON.stringify({ error: 'No recent trades found for this wallet' }) }] }
       }
 
+      // pump.fun buys and sells default to 5% slippage (packages/sdk/src/solana/trade.ts).
+      const sellAmount = latest.token_amount * (sell_pct / 100)
+      const intent: ActionIntent = latest.side === 'buy'
+        ? { tool: 'gmgn_copy_trade', tokens: [latest.mint], solSpent: sol_amount, slippageBps: 500 }
+        : { tool: 'gmgn_copy_trade', tokens: [latest.mint], tokenSpent: { token: latest.mint, amount: sellAmount }, slippageBps: 500 }
+
       if (dry_run) {
         return {
           content: [{
             type: 'text',
-            text: JSON.stringify({ dry_run: true, would_copy: latest }, null, 2),
+            text: JSON.stringify({ dry_run: true, would_copy: latest, ...(guard ? { policy: guard.evaluate(intent) } : {}) }, null, 2),
           }],
         }
       }
+
+      enforce(intent)
 
       const solanaKeyHex = process.env['AGENTI_SOLANA_PRIVATE_KEY']
       if (!solanaKeyHex) throw new Error('AGENTI_SOLANA_PRIVATE_KEY required')
@@ -1460,8 +1505,7 @@ export function createServer(): McpServer {
       if (latest.side === 'buy') {
         result = await buy({ mint: latest.mint, solAmount: sol_amount, keypair, connection })
       } else {
-        const tokenAmount = latest.token_amount * (sell_pct / 100)
-        result = await sell({ mint: latest.mint, tokenAmount, keypair, connection })
+        result = await sell({ mint: latest.mint, tokenAmount: sellAmount, keypair, connection })
       }
 
       return {
@@ -1520,6 +1564,7 @@ export function createServer(): McpServer {
       priority_level: z.enum(['low', 'medium', 'high', 'very-high']).default('medium').describe('Transaction priority level affecting fee and inclusion speed'),
     },
     async ({ input_mint, output_mint, amount, input_decimals, slippage_bps, priority_level }) => {
+      enforce({ tool: 'jupiter_swap', tokens: [input_mint, output_mint], ...spendOf(input_mint, amount), slippageBps: slippage_bps })
       const { Keypair, Connection } = await import('@solana/web3.js')
       const { jupiterSwap } = await import('@agenti/sdk')
 
@@ -1575,10 +1620,11 @@ export function createServer(): McpServer {
       ...evmKeyParam(),
     },
     async ({ server_url, tool, arguments: args, max_amount, evm_private_key }) => {
+      const cap = guard ? guard.paymentCap('call_mcp_tool', max_amount) : max_amount
       const wallets = paymentWallets(evm_private_key)
       const remote = await connectPaidMcp(server_url, {
         ...wallets,
-        ...(max_amount ? { maxAmount: max_amount } : {}),
+        ...(cap ? { maxAmount: cap } : {}),
       })
       try {
         const result = await remote.callTool(tool, args ?? {})

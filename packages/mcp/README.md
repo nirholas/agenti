@@ -122,6 +122,50 @@ Tools in this server can move real funds. Give it a wallet holding only what you
 are willing to let an agent spend, and keep approval prompts on in your client
 for anything that transfers, swaps, or deploys.
 
+### Pre-trade policy
+
+Set limits in the server environment and every tool that moves funds or signs
+(`pay`, `call_mcp_tool`, `sign_message`, `bnb_transfer`, `bnb_swap`,
+`solana_swap`, `solana_transfer`, `solana_deploy_token`, `solana_stake`,
+`pump_buy`, `pump_sell`, `gmgn_copy_trade`, `jupiter_swap`) is checked against
+them before anything is signed. The model cannot change the policy: it is read
+from the server's environment, never from a tool argument.
+
+```bash
+AGENTI_POLICY='{
+  "allowedTools": ["pump_buy", "pump_sell", "jupiter_swap", "pay"],
+  "maxSolPerTrade": 0.25,
+  "maxSolPerDay": 2,
+  "maxSlippageBps": 300,
+  "deniedTokens": ["<mint you never want touched>"],
+  "maxPaymentAmount": "1000000"
+}'
+```
+
+| Rule | Effect |
+|---|---|
+| `allowedTools` / `deniedTools` | Which fund-moving tools may run at all. |
+| `maxSolPerTrade` | Most SOL one action may spend (buys, swaps from SOL or wrapped SOL, SOL transfers, staking). |
+| `maxSolPerDay` | Most SOL all approved actions may spend in a rolling 24 hours. |
+| `maxSlippageBps` | Highest slippage an action may request (pump.fun percent is converted to bps). |
+| `allowedTokens` / `deniedTokens` | Solana mints or EVM contracts that may be bought, sold, swapped or sent. SOL itself is always allowed. Copy trades are checked against the token they would actually trade. |
+| `maxTokenAmount` | Per-action cap for a specific token, in human units: `{ "<mint>": 1000 }`. |
+| `allowedRecipients` | Transfers may only go to these addresses. |
+| `maxPaymentAmount` | Cap for x402 payments in the asset's smallest unit. A larger `max_amount` is refused; when none is given, this cap is applied. |
+
+Other variables: `AGENTI_POLICY_FILE` (read the policy from a JSON file instead),
+`AGENTI_POLICY_LEDGER` (a file that keeps the 24-hour SOL spend across restarts;
+without it the budget is per server process), and `AGENTI_POLICY_AUDIT_LOG` (a
+file that receives one JSON line per decision; the same lines always go to stderr).
+
+A denied call returns a tool error naming the rule, for example
+`Policy denied pump_buy: spending 0.5 SOL exceeds maxSolPerTrade 0.25`. Every
+approved action counts against `maxSolPerDay` when it is approved, whether or not
+the transaction later lands, so the budget errs on the safe side. An invalid
+policy (bad JSON, an unknown rule, an unknown tool name) stops the server from
+starting rather than letting it run unguarded. With no policy set, the tools
+behave as before. From code: `createServer({ policy: new PolicyGuard({...}) })`.
+
 ## Related
 
 - [`@agenti/mcp-binance`](../mcp-binance) is the CEX counterpart.
