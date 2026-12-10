@@ -15,6 +15,7 @@
  */
 import express from 'express'
 import { spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { withPaymentExpress } from '@agenti/sdk/serve'
 import { privateKeyToAccount } from 'viem/accounts'
@@ -51,7 +52,7 @@ async function paymentHeader({ chainId = 8453, network = 'eip155:8453' } = {}) {
     value: '100000',
     validAfter: String(now - 60),
     validBefore: String(now + 600),
-    nonce: `0x${Math.floor(Math.random() * 1e15).toString(16).padStart(64, '0')}`,
+    nonce: `0x${randomBytes(32).toString('hex')}`,
   }
   const signature = await account.signTypedData({
     domain: { name: 'USD Coin', version: '2', chainId, verifyingContract: USDC_BASE },

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
+import { randomInt } from 'node:crypto'
 import { privateKeyToAccount } from 'viem/accounts'
 import { verifyPayment } from '../verifier.js'
 import { getChain, resolveNetworkPair, CHAINS } from '../chains.js'
@@ -133,7 +134,7 @@ describe('getChain', () => {
 
 describe('verifyPayment', () => {
   beforeEach(() => {
-    nonceCounter = Math.floor(Math.random() * 1_000_000)
+    nonceCounter = randomInt(1_000_000)
   })
 
   it('accepts a correctly signed authorization on the required network', async () => {

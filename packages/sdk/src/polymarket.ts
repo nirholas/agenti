@@ -1,5 +1,15 @@
 import { privateKeyToAccount } from 'viem/accounts'
-import { createHmac } from 'node:crypto'
+import { createHmac, randomBytes } from 'node:crypto'
+
+/**
+ * Order salt: 53 random bits from the operating system CSPRNG. The salt makes
+ * each signed order hash unique, so a guessable value would let someone
+ * predict or pre-compute order hashes. 53 bits keeps it inside the range the
+ * CLOB API has always been sent (below Number.MAX_SAFE_INTEGER).
+ */
+export function generateOrderSalt(): bigint {
+  return BigInt(`0x${randomBytes(7).toString('hex')}`) & ((1n << 53n) - 1n)
+}
 
 // ---------------------------------------------------------------------------
 // API endpoints
@@ -438,7 +448,7 @@ export function polymarket(config: PolymarketConfig): PolymarketInstance {
       takerAmount = roundAmount(size * price * DECIMALS)
     }
 
-    const salt = BigInt(Math.floor(Math.random() * Number.MAX_SAFE_INTEGER))
+    const salt = generateOrderSalt()
     const sideInt = side === 'BUY' ? 0 : 1
     const verifyingContract = negRisk ? NEG_RISK_CTF_EXCHANGE : CTF_EXCHANGE
 
