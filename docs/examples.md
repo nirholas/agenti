@@ -1,8 +1,10 @@
 # agenti examples
 
-Give AI agents the ability to use cryptocurrency
+Runnable examples for agenti, an MCP server and TypeScript SDK that give AI agents their own crypto wallet.
 
-## Example 1
+## The x402 payment flow
+
+An illustration of the exchange `agent.pay()` performs for you. The TypeScript SDK speaks x402 v2: the server sends a base64 `PAYMENT-REQUIRED` header, networks use CAIP-2 ids such as `eip155:8453`, and the retry carries a `PAYMENT-SIGNATURE` header. The v1 form shown here (`X-Payment` header, `base-mainnet`) is what the Python SDK sends.
 
 ```text
 1. Agent sends request
@@ -25,7 +27,7 @@ Give AI agents the ability to use cryptocurrency
    }
 
 3. Agenti signs an EIP-3009 transferWithAuthorization
-   (gasless — no ETH required, no transaction to wait for)
+   (gasless for the payer: no ETH required, the facilitator broadcasts)
 
 4. Agent retries with payment
    GET https://api.example.com/data
@@ -37,53 +39,46 @@ Give AI agents the ability to use cryptocurrency
    { "data": "..." }
 ```
 
-## Example 2
+## Buy a coin on Solana
 
 ```bash
+# SOLANA_PRIVATE_KEY is a base58 secret key. Run from the repository clone after pnpm install.
 SOLANA_PRIVATE_KEY=<your-key> npx tsx examples/01-buy-a-coin.ts
 ```
 
-## Example 3
+## An Anthropic-powered agent that buys
 
 ```bash
 ANTHROPIC_API_KEY=sk-... SOLANA_PRIVATE_KEY=<key> npx tsx examples/03-agent-buys.ts
 ```
 
-## Example 4
+## Buy when a coin graduates
 
 ```bash
 SOLANA_PRIVATE_KEY=<key> MINT=<mint> npx tsx examples/04-buy-on-migration.ts
 ```
 
-## Example 5
+## Sell when a coin graduates
 
 ```bash
 SOLANA_PRIVATE_KEY=<key> MINT=<mint> TOKEN_AMOUNT=50000 npx tsx examples/05-sell-on-migration.ts
 ```
 
-## Example 6
-
-```bash
-npm install @agenti/sdk @pump-fun/pump-sdk @pump-fun/pump-swap-sdk @pump-fun/agent-payments-sdk
-npm install @solana/web3.js@^1.98.2 bs58 tsx
-```
-
-## Example 7
+## Run the examples
 
 ```bash
 git clone https://github.com/nirholas/agenti
-cd agenti && pnpm install
+cd agenti && pnpm install && pnpm build
 cd examples
 SOLANA_PRIVATE_KEY=<key> npx tsx 01-buy-a-coin.ts
 ```
 
-## Example 8
+## Architecture
 
 ```text
 ┌──────────────────────────────────────────────────────────────┐
 │                        AI Agent Layer                        │
-│  Claude · GPT-4 · Llama · Gemini · Mistral · Custom LLM     │
-│  LangChain · AutoGen · CrewAI · ElizaOS · Vercel AI SDK     │
+│  Any MCP client · LangChain · CrewAI · ElizaOS · Vercel AI   │
 └────────────────────────┬─────────────────────────────────────┘
                          │  MCP tools / SDK calls
         ┌────────────────▼─────────────────┐
@@ -133,4 +128,4 @@ SOLANA_PRIVATE_KEY=<key> npx tsx 01-buy-a-coin.ts
 ```
 
 
-Every snippet above is taken from the [repository documentation](https://github.com/nirholas/agenti#readme).
+The [README](https://github.com/nirholas/agenti#readme) has the complete reference.
