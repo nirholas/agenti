@@ -22,6 +22,16 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # Majors that broke typecheck on 2026-12-13; the code targets these lines.
+      - dependency-name: "solana-agent-kit"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "helius-sdk"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@solana/web3.js"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@ai-sdk/anthropic"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "pip"
     directory: "/packages/sdk-python"
     schedule:
