@@ -1,0 +1,64 @@
+{
+  "name": "x402-flight-search",
+  "version": "0.1.0",
+  "description": "Self-hosted pay-per-query flight search for AI agents: offers, re-priced fares and fare-drop checks over the Amadeus API, paid in USDC on Solana or Base with x402",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nirholas/x402-flight-search"
+  },
+  "homepage": "https://nirholas.github.io/x402-flight-search/",
+  "keywords": [
+    "x402",
+    "micropayments",
+    "usdc",
+    "ai-agents",
+    "agentic-commerce",
+    "flights",
+    "amadeus",
+    "travel",
+    "fare-watch",
+    "solana",
+    "base",
+    "http-402",
+    "flight-search",
+    "typescript",
+    "express",
+    "nodejs",
+    "x402-protocol",
+    "agent-payments"
+  ],
+  "scripts": {
+    "dev": "tsx src/server.ts",
+    "build": "tsc",
+    "schemas": "tsx scripts/gen-schemas.ts",
+    "start": "node dist/server.js",
+    "client": "tsx examples/agent-client.ts"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "x402": "^1.2.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "viem": "^2.58.10",
+    "x402-fetch": "^1.2.0"
+  },
+  "engines": {
+    "node": "^22.20.0 || >=24.5.0"
+  },
+  "author": "nirholas <nichxbt@gmail.com>",
+  "overrides": {
+    "decode-uri-component@<=0.5.0": "^0.5.1",
+    "decode-uri-component@<=0.4.2": "^0.5.1",
+    "zod@<4.6.6": "^4.6.6",
+    "uuid@<11.1.1": "^11.1.1",
+    "ws@>=8.0.0 <8.23.0": "^8.23.1",
+    "ws@>=7.0.0 <7.5.14": "^7.5.14"
+  }
+}

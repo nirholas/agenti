@@ -1,0 +1,12 @@
+# Caddy in front of x402 Strip Club. Caddy obtains the HTTPS certificate itself.
+# Run the club with CLUB_TRUST_PROXY=1 and CLUB_PUBLIC_URL=https://club.example.com.
+
+club.example.com {
+	encode zstd gzip
+	# Browsers only ever use HTTPS for this host from now on (wallets sign here).
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:8787 {
+		# Stream Server-Sent Events (the live tip feed) without buffering.
+		flush_interval -1
+	}
+}

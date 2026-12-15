@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>x402-deploy: monetize an API or MCP server with x402 payments</title>
+<meta name="description" content="x402-deploy is a CLI and library that wraps an API or MCP server in an x402 (HTTP 402) payment gateway, deploys it to Railway, Fly.io, Vercel or Docker, and reports earnings.">
+<link rel="canonical" href="https://x402-deploy.modelcontextprotocol.name/">
+<meta property="og:title" content="x402-deploy: monetize an API or MCP server with x402 payments">
+<meta property="og:description" content="CLI and library that wraps an API or MCP server in an x402 (HTTP 402) payment gateway, deploys it, and reports earnings.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://x402-deploy.modelcontextprotocol.name/">
+<meta property="og:site_name" content="x402-deploy">
+<meta property="og:image" content="https://raw.githubusercontent.com/nirholas/x402-deploy/main/plugins/x402-deploy/.claude-plugin/icon.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="x402-deploy: monetize an API or MCP server with x402 payments">
+<meta name="twitter:description" content="CLI and library that wraps an API or MCP server in an x402 (HTTP 402) payment gateway, deploys it, and reports earnings.">
+<meta name="twitter:image" content="https://raw.githubusercontent.com/nirholas/x402-deploy/main/plugins/x402-deploy/.claude-plugin/icon.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"x402-deploy","description":"CLI and library that wraps an API or MCP server in an x402 (HTTP 402) payment gateway, deploys it to Railway, Fly.io, Vercel or Docker, and reports earnings.","applicationCategory":"DeveloperApplication","operatingSystem":"Node.js 22.20+ or 24.5+","softwareVersion":"0.1.3","url":"https://x402-deploy.modelcontextprotocol.name/","downloadUrl":"https://www.npmjs.com/package/@nirholas/x402-deploy","codeRepository":"https://github.com/nirholas/x402-deploy","programmingLanguage":"TypeScript","author":{"@type":"Person","name":"nirholas","url":"https://github.com/nirholas"}}</script>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>&#128230;</text></svg>">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{--bg:#0b0d12;--panel:#12151d;--panel2:#161a24;--line:#242a38;--fg:#e7eaf3;
+ --muted:#98a1b8;--accent:#6ea8fe;--accent2:#8b7cf6;--ok:#3ddc97;--radius:14px}
+@media(prefers-color-scheme:light){:root{--bg:#f7f8fb;--panel:#fff;--panel2:#f2f4f9;
+ --line:#e3e7ef;--fg:#131722;--muted:#5b6479;--accent:#2563eb;--accent2:#7c3aed;--ok:#0f9d69}}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 ui-sans-serif,-apple-system,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header.site{position:sticky;top:0;z-index:20;backdrop-filter:blur(12px);
+ background:color-mix(in srgb,var(--bg) 86%,transparent);border-bottom:1px solid var(--line)}
+header.site .wrap{display:flex;align-items:center;gap:18px;height:60px}
+.brand{font-weight:700;font-size:17px;letter-spacing:-.02em;color:var(--fg)}
+.brand span{background:linear-gradient(92deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+nav.top{display:flex;gap:16px;font-size:14px;margin-left:auto;flex-wrap:wrap}
+.hero{padding:64px 0 34px}
+.eyebrow{display:inline-block;border:1px solid var(--line);background:var(--panel);
+ border-radius:999px;padding:5px 13px;font-size:12px;color:var(--muted);margin-bottom:16px}
+.hero h1{margin:0 0 14px;font-size:clamp(32px,5.2vw,52px);letter-spacing:-.035em;line-height:1.06}
+.hero .lede{margin:0;color:var(--muted);font-size:19px;max-width:66ch}
+.cta{display:flex;gap:11px;flex-wrap:wrap;margin-top:26px}
+.btn{background:var(--accent);color:#fff;border-radius:11px;padding:11px 19px;font-weight:600;font-size:15px}
+.btn:hover{text-decoration:none;filter:brightness(1.08)}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.install{margin-top:26px;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+ padding:14px 16px;display:flex;align-items:center;gap:12px;max-width:640px}
+.install code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;flex:1;overflow-x:auto;white-space:nowrap}
+.copy{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:8px;
+ padding:6px 11px;font-size:12px;cursor:pointer;flex-shrink:0}
+.copy:hover{color:var(--fg);border-color:var(--accent)}
+section{padding:36px 0;border-top:1px solid var(--line)}
+h2.sec{margin:0 0 6px;font-size:24px;letter-spacing:-.02em}
+.sub{margin:0 0 22px;color:var(--muted)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;
+ transition:transform .16s ease,border-color .16s ease}
+.card:hover{transform:translateY(-2px);border-color:var(--accent)}
+.card h3{margin:0 0 7px;font-size:16px}
+.card p{margin:0;color:var(--muted);font-size:14px}
+pre{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:15px;
+ overflow-x:auto;font-size:13.5px;line-height:1.6}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+:not(pre)>code{background:var(--panel2);border-radius:5px;padding:.15em .42em;font-size:.9em}
+table{border-collapse:collapse;width:100%;font-size:14px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:9px 12px;text-align:left}
+th{background:var(--panel2)}
+footer.site{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);font-size:13.5px}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.badge{border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:12px;color:var(--muted)}
+</style></head><body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="./index.html">x402-deploy <span>docs</span></a>
+  <nav class="top">
+    <a href="#start">Get started</a><a href="#examples">Examples</a>
+    <a href="./getting-started.md">Guide</a>
+    <a href="https://github.com/nirholas/x402-deploy">GitHub</a>
+  </nav>
+</div></header>
+<div class="wrap">
+<section class="hero" style="border:0">
+  <span class="eyebrow">nirholas / x402-deploy</span>
+  <h1>x402-deploy</h1>
+  <p class="lede">1-click deployment and monetization for MCP servers and APIs with x402 payments</p>
+  <div class="badges"><span class="badge">v0.1.3</span><span class="badge">SEE LICENSE IN LICENSE</span><span class="badge">TypeScript</span></div>
+  <div class="cta">
+    <a class="btn" href="#start">Get started</a>
+    <a class="btn ghost" href="https://github.com/nirholas/x402-deploy">View source</a>
+  </div>
+  <div class="install"><code>npm install -g @nirholas/x402-deploy</code><button class="copy" type="button">Copy</button></div>
+</section>
+
+<section id="features"><h2 class="sec">What it does</h2><p class="sub">Everything below is implemented in this repository.</p><div class="grid">
+<div class="card"><h3>HTTP 402 payment gateway</h3><p>Requests without payment get a 402 with the price. Paid requests are verified and settled through a facilitator before your resource is released, with a replay guard on the EIP-3009 nonce.</p></div>
+<div class="card"><h3>Wraps what you already have</h3><p>Detects MCP servers, Express, Hono, Next.js and FastAPI projects and writes <code>x402.config.json</code>. Or embed <code>wrapExpressApp</code> and <code>wrapMcpServer</code> in code.</p></div>
+<div class="card"><h3>Deploys for you</h3><p>Railway, Fly.io, Vercel or Docker, with <code>--dry-run</code> to preview the plan first.</p></div>
+<div class="card"><h3>Per-route pricing</h3><p>Per-call, tiered, subscription and dynamic models with wildcard route patterns such as <code>GET /api/*</code>.</p></div>
+<div class="card"><h3>Stablecoins on EVM chains</h3><p>USDC on Base, Base Sepolia, Arbitrum One, Polygon and Ethereum, plus USDT and DAI where configured. Solana is not supported yet.</p></div>
+<div class="card"><h3>Discovery and earnings</h3><p>Optional x402scan registration, a <code>/.well-known/x402</code> document, and CLI analytics, watch and withdraw commands.</p></div>
+</div></section>
+
+<section id="start">
+  <h2 class="sec">Get started</h2>
+  <p class="sub">Install it, then run your first command.</p>
+  <pre><code>npm install -g @nirholas/x402-deploy</code></pre>
+  <table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>x402-deploy init</code></td><td>Detect the project and write <code>x402.config.json</code></td></tr><tr><td><code>x402-deploy test</code></td><td>Run the payment gateway locally on port 3402</td></tr><tr><td><code>x402-deploy deploy --dry-run</code></td><td>Preview the deployment plan</td></tr><tr><td><code>x402-deploy deploy</code></td><td>Build and deploy to Railway, Fly.io, Vercel or Docker</td></tr><tr><td><code>x402-deploy analytics</code></td><td>Route-level revenue and call stats</td></tr></tbody></table>
+  <p><a href="./getting-started.md">Read the full getting started guide</a></p>
+</section>
+
+<section id="examples">
+  <h2 class="sec">Examples</h2>
+  <p class="sub">Taken directly from this repository's documentation.</p>
+  <pre><code># Install globally
+npm install -g @nirholas/x402-deploy
+
+# Navigate to your API/MCP server
+cd my-awesome-api
+
+# Initialize (detects project automatically)
+x402-deploy init
+
+# Deploy (builds, deploys, registers with x402scan)
+x402-deploy deploy
+
+# Watch earnings
+x402-deploy dashboard my-project</code></pre><pre><code>┌─────────────────────────────────────┐
+│   Your API (unchanged)              │
+│   ↓                                 │
+│   x402 Gateway (automatic)          │
+│   ↓                                 │
+│   Payment Verification              │
+│   ↓                                 │
+│   Analytics &amp; Rate Limiting         │
+│   ↓                                 │
+│   Deployed to Cloud                 │
+└─────────────────────────────────────┘</code></pre><pre><code>x402-deploy dashboard my-project</code></pre>
+  <p><a href="./examples.md">More examples</a></p>
+</section>
+
+<section id="faq">
+  <h2 class="sec">FAQ</h2>
+  <p class="sub">Short answers. The README has the full list.</p>
+  <div class="grid">
+    <div class="card"><h3>What is x402?</h3><p>An open protocol that uses the HTTP 402 Payment Required status for per-request stablecoin payments. x402-deploy adds it to your API or MCP server and deploys the result.</p></div>
+    <div class="card"><h3>Do I have to change my code?</h3><p>No. The gateway sits in front of your routes. You can also embed it with <code>wrapExpressApp</code>, <code>wrapMcpServer</code> or <code>x402Middleware</code>.</p></div>
+    <div class="card"><h3>Which chains are supported?</h3><p>Base, Base Sepolia, Arbitrum One, Polygon and Ethereum. Base is recommended. Solana is not supported yet.</p></div>
+    <div class="card"><h3>What does it need?</h3><p>Node.js 22.20 or newer (or 24.5+), a public wallet address to receive payments, and a deploy token for Railway, Fly.io or Vercel. Docker needs none.</p></div>
+    <div class="card"><h3>What is the license?</h3><p>All rights reserved. See the <a href="https://github.com/nirholas/x402-deploy/blob/main/LICENSE">LICENSE</a> file.</p></div>
+  </div>
+</section>
+
+<section id="more">
+  <h2 class="sec">Reference</h2>
+  <div class="grid">
+    <a class="card" href="https://github.com/nirholas/x402-deploy#readme"><h3>Full README</h3><p>Complete reference documentation.</p></a>
+    <a class="card" href="./getting-started.md"><h3>Getting started</h3><p>Install, configure, and run.</p></a>
+    <a class="card" href="./examples.md"><h3>Examples</h3><p>Copy-paste snippets that work.</p></a>
+    <a class="card" href="https://github.com/nirholas/x402-deploy/issues"><h3>Issues</h3><p>Report a bug or request a feature.</p></a>
+  </div>
+</section>
+</div>
+<footer class="site"><div class="wrap">
+  <a href="https://github.com/nirholas/x402-deploy">github.com/nirholas/x402-deploy</a>
+  &middot; Documentation generated from this repository's own README and manifest.
+</div></footer>
+<script>
+document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',async()=>{
+  const t=b.previousElementSibling.innerText.trim();
+  try{await navigator.clipboard.writeText(t);const o=b.innerText;b.innerText='Copied';
+      setTimeout(()=>b.innerText=o,1400);}catch(e){b.innerText='Press Ctrl+C';}
+}));
+</script></body></html>

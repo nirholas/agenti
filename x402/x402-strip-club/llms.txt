@@ -1,0 +1,55 @@
+# x402 Strip Club
+
+> A self-hostable browser 3D nightclub (three.js) where avatar dancers perform a routine only when someone tips $0.001 USDC over the x402 HTTP payment protocol (v2, `exact` scheme) on Solana. Humans tip with a wallet; AI agents tip by paying the HTTP 402 directly or through the built-in MCP server. Demo mode is free and needs no wallet. Open source, Apache-2.0: https://github.com/nirholas/x402-strip-club
+
+Content note: a stylised, non-explicit nightclub and pole-dance game. Clothed avatars dance routines; no nudity, no sexual content.
+
+This club's API base URL: http://localhost:8787 (on a live club this file is served with the club's own origin). The original compatible club runs at https://three.ws (real USDC on Solana mainnet; it has no /api/club/config).
+
+## How an agent tips
+
+1. `GET http://localhost:8787/api/x402/dance-tip?dancer=1&dance=rumba` without payment. Demo clubs answer 200 with a ticket (`demo: true`). Paying clubs answer `402` with header `PAYMENT-REQUIRED: base64(JSON)` and the same JSON body: `{ x402Version: 2, resource: { url }, accepts: [{ scheme: "exact", network: "solana:<genesis>", amount: "1000", asset: "<USDC mint>", payTo, maxTimeoutSeconds: 60, extra: { name: "USDC", decimals: 6, feePayer? , selfPay? } }] }`.
+2. Quote the price to the user and get approval. Payments are final.
+3. Sign a Solana v0 transaction containing only ComputeBudget instructions and exactly one USDC `TransferChecked` of `amount` atomics to the associated token account of `payTo` (fee payer = `extra.feePayer` if present, else yourself).
+4. Repeat the GET with header `PAYMENT-SIGNATURE: base64(JSON { x402Version: 2, scheme: "exact", network, resource: { url }, accepted: <the accept>, payload: { transaction: <base64 tx> } })`. Legacy `X-PAYMENT` is accepted too.
+5. `200` returns the ticket; header `PAYMENT-RESPONSE` = base64 JSON `{ success, transaction, network, payer }`. Failures return `402` with an `error` code (wrong_amount, replayed, insufficient_funds, simulation_failed, ...).
+6. Never sign a second payment because the first looks stuck. If a failure body has `retrySamePayment: true` (settlement_timeout, or replayed "already being settled"), resend the same `PAYMENT-SIGNATURE` once. On `payment_in_progress` (HTTP 429), wait `Retry-After` seconds and resend.
+
+Dancers: `1` Nyx, `2` Ari, `3` Sable (clubs can rename them; see /api/club/config). Routines: hiphop, rumba, silly, thriller, capoeira, offabean, twerk (pole), spin, climb, combo (multi-step). Mainnet USDC: `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` on `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`. Devnet USDC: `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` on `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1`.
+
+## MCP
+
+- Remote (Streamable HTTP, stateless, never holds keys): `http://localhost:8787/mcp`
+- Local stdio, can pay from an agent wallet within spend caps: `npx -y -p x402-strip-club x402-strip-club-mcp` (env `X402_STRIP_CLUB_URL`, `X402_STRIP_CLUB_KEYPAIR`, `X402_STRIP_CLUB_MAX_USDC` default 0.01, `X402_STRIP_CLUB_SESSION_MAX_USDC` default 0.05)
+- Tools: club_info, list_dancers, list_dances, recent_tips, leaderboard, get_payment_requirements, tip_dancer, pay_cover
+- Server card: http://localhost:8787/.well-known/mcp/server-card.json
+
+## API
+
+- [OpenAPI 3.1](http://localhost:8787/openapi.json): every route, with `x-402` payment info on paid routes
+- [x402 discovery](http://localhost:8787/.well-known/x402): paid resources and their current accepts
+- [A2A agent card](http://localhost:8787/.well-known/agent-card.json): skills for agent directories
+- `GET /api/club/config`: mode (demo | x402), network, prices (atomics), payTo, dancers, styles
+- `GET /api/club/tips?limit=1..100&dancer=`: recent tips, newest first
+- `GET /api/club/leaderboard?window=hour|day|week|all`: totals per dancer
+- `GET /api/club/tips/stream`: Server-Sent Events (hello, tip, presence)
+- `GET /api/x402/dance-tip?dancer=&dance=`: paid, books a routine
+- `GET /api/x402/club-cover`: paid, door pass (tier newcomer | regular | vip)
+
+## Docs
+
+- [README](https://github.com/nirholas/x402-strip-club/blob/main/README.md): overview, quick start, client setup for Claude, ChatGPT, Cursor, VS Code, Gemini, Grok
+- [Payments with x402](https://github.com/nirholas/x402-strip-club/blob/main/docs/payments-x402.md): the full flow, verification rules and error codes
+- [API reference](https://github.com/nirholas/x402-strip-club/blob/main/docs/api.md): every route with examples
+- [MCP server](https://github.com/nirholas/x402-strip-club/blob/main/docs/mcp.md): tools, transports, spend caps, per-client setup
+- [AI agents](https://github.com/nirholas/x402-strip-club/blob/main/docs/agents.md): discovery, paying the 402, skills and safety
+- [Tip from an AI agent](https://github.com/nirholas/x402-strip-club/blob/main/docs/tutorials/03-tip-from-an-ai-agent.md): tutorial with examples/tip-agent.mjs
+- [Configuration](https://github.com/nirholas/x402-strip-club/blob/main/docs/configuration.md): every environment variable
+
+## Optional
+
+- [Full text of all docs](https://github.com/nirholas/x402-strip-club/blob/main/llms-full.txt)
+- [Live club on three.ws](https://three.ws/club): real x402 tips in USDC on Solana
+- [Architecture](https://github.com/nirholas/x402-strip-club/blob/main/docs/architecture.md)
+- [Deploy](https://github.com/nirholas/x402-strip-club/blob/main/docs/deploy.md)
+- [Agent skill](https://github.com/nirholas/x402-strip-club/blob/main/skills/x402-strip-club/SKILL.md)

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>x402-hotel-search: pay-per-call hotel offer search over Amadeus or fixtures, paid over x402</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="favicon.svg">
+<link rel="canonical" href="https://nirholas.github.io/x402-hotel-search/">
+<meta name="description" content="x402-hotel-search is a TypeScript Express service that searches hotel offers by city and dates and prices one offer, charging $0.005 or $0.003 in USDC per call over x402 on Base or Solana; it serves generated fixtures unless Amadeus keys are set.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="x402-hotel-search">
+<meta property="og:title" content="x402-hotel-search: pay-per-call hotel offer search over Amadeus or fixtures, paid over x402">
+<meta property="og:description" content="x402-hotel-search is a TypeScript Express service that searches hotel offers by city and dates and prices one offer, charging $0.005 or $0.003 in USDC per call over x402 on Base or Solana; it serves generated fixtures unless Amadeus keys are set.">
+<meta property="og:url" content="https://nirholas.github.io/x402-hotel-search/">
+<meta property="og:image" content="https://nirholas.github.io/x402-hotel-search/og.svg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="x402-hotel-search: pay-per-call hotel offer search over Amadeus or fixtures, paid over x402">
+<meta name="twitter:description" content="x402-hotel-search is a TypeScript Express service that searches hotel offers by city and dates and prices one offer, charging $0.005 or $0.003 in USDC per call over x402 on Base or Solana; it serves generated fixtures unless Amadeus keys are set.">
+<meta name="twitter:image" content="https://nirholas.github.io/x402-hotel-search/og.svg">
+<link rel="alternate" type="text/plain" href="llms.txt" title="For language models">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"x402-hotel-search","description":"x402-hotel-search is a TypeScript Express service that searches hotel offers by city and dates and prices one offer, charging $0.005 or $0.003 in USDC per call over x402 on Base or Solana; it serves generated fixtures unless Amadeus keys are set.","url":"https://nirholas.github.io/x402-hotel-search/","codeRepository":"https://github.com/nirholas/x402-hotel-search","programmingLanguage":"TypeScript","runtimePlatform":"Node.js","license":"https://www.apache.org/licenses/LICENSE-2.0","author":{"@type":"Person","name":"nirholas","url":"https://github.com/nirholas"},"keywords":"x402, HTTP 402, USDC, Base, Solana, AI agents, hotel search, Amadeus, hotel offers"}</script>
+<style>
+  :root {
+    --accent: #0052ff; --bg: #ffffff; --fg: #10131a; --muted: #5a6072;
+    --card: #f5f6fa; --border: #e3e5ec; --code: #0e1118; --codefg: #d6e0ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b0c10; --fg: #e8eaf2; --muted: #9aa1b5; --card: #15171e;
+            --border: #262a35; --code: #10131c; --codefg: #cdd8f5; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 0 1.25rem; }
+  .hero { padding: 4.5rem 0 3rem; text-align: center; }
+  .hero h1 { font-size: 2.6rem; margin: 0 0 .4rem; letter-spacing: -.02em; }
+  .hero h1 span { color: var(--accent); }
+  .hero p.tag { font-size: 1.2rem; color: var(--muted); max-width: 640px; margin: 0 auto 1.6rem; }
+  .install { display: inline-block; background: var(--code); color: var(--codefg);
+             font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .95rem;
+             padding: .7rem 1.2rem; border-radius: 10px; max-width: 100%; overflow-x: auto; }
+  .links { margin-top: 1.4rem; display: flex; gap: .8rem; justify-content: center; flex-wrap: wrap; }
+  .links a { display: inline-block; padding: .55rem 1.1rem; border-radius: 8px; text-decoration: none;
+             font-weight: 600; font-size: .92rem; }
+  .links a.primary { background: var(--accent); color: #fff; }
+  .links a.ghost { border: 1px solid var(--border); color: var(--fg); }
+  h2 { font-size: 1.5rem; margin: 3rem 0 1rem; letter-spacing: -.01em; }
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .93rem; }
+  th, td { text-align: left; padding: .6rem .7rem; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; }
+  td.price { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+  pre { background: var(--code); color: var(--codefg); border-radius: 12px; padding: 1.1rem 1.3rem;
+        overflow-x: auto; font-size: .85rem; line-height: 1.55; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .flow { display: flex; align-items: center; justify-content: center; gap: .6rem; flex-wrap: wrap;
+          background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.4rem; }
+  .flow .step { text-align: center; padding: .7rem 1rem; border-radius: 10px; background: var(--bg);
+                border: 1px solid var(--border); min-width: 120px; }
+  .flow .step b { display: block; font-size: 1.05rem; }
+  .flow .step small { color: var(--muted); }
+  .flow .arrow { color: var(--accent); font-size: 1.4rem; font-weight: 700; }
+  .rails { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
+  .rail { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.1rem 1.2rem; }
+  .rail h3 { margin: 0 0 .3rem; font-size: 1rem; }
+  .rail code { font-size: .78rem; word-break: break-all; color: var(--muted); }
+  .pill { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .04em;
+          padding: .2rem .6rem; border-radius: 999px; background: var(--accent); color: #fff; }
+  .note { background: var(--card); border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0;
+          padding: .9rem 1.1rem; color: var(--muted); font-size: .93rem; }
+  footer { margin: 4rem 0 2.5rem; text-align: center; color: var(--muted); font-size: .88rem; }
+  footer a { color: var(--accent); }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero">
+    <h1>x402-<span>hotel-search</span></h1>
+    <p class="tag">Hotel offers and priced offer detail over the Amadeus API. Agents shop
+      rooms without an account or an API key — one paid HTTP call, answer in the response body.
+      Pay in USDC on <b>Base or Solana</b> — your client picks the rail.</p>
+    <div class="install"><code>git clone https://github.com/nirholas/x402-hotel-search &amp;&amp; cd x402-hotel-search &amp;&amp; npm install &amp;&amp; npm run dev</code></div>
+    <div class="links">
+      <a class="primary" href="https://github.com/nirholas/x402-hotel-search">GitHub</a>
+      <a class="ghost" href="tutorial.md">Tutorial</a>
+      <a class="ghost" href="api.md">API reference</a>
+      <a class="ghost" href="agents.md">For AI agents</a>
+      <a class="ghost" href="https://github.com/nirholas/x402-hotel-search/blob/main/skill.md">skill.md</a>
+      <a class="ghost" href="https://github.com/nirholas/x402-hotel-search/blob/main/public/.well-known/x402">.well-known/x402</a>
+    </div>
+  </section>
+
+  <h2>Pricing</h2>
+  <div class="tablewrap">
+  <table>
+    <tr><th>Route</th><th>Price</th><th>You get back</th></tr>
+    <tr><td><code>GET /search</code></td><td class="price">$0.005</td><td>Hotel offers for a city and date range — hotel, room, board type, cancellation policy, total price</td></tr>
+    <tr><td><code>GET /offer/:offerId</code></td><td class="price">$0.003</td><td>Priced offer detail with a per-night price breakdown</td></tr>
+    <tr><td><code>GET /health</code></td><td class="price">free</td><td>Service status and which data source is live</td></tr>
+    <tr><td><code>GET /cities</code></td><td class="price">free</td><td>City codes the fixture data models by name and location</td></tr>
+    <tr><td><code>GET /.well-known/x402</code></td><td class="price">free</td><td>Machine-readable price sheet, both rails</td></tr>
+  </table>
+  </div>
+  <p>Shopping a city and drilling into one candidate is $0.008. <code>/search</code> already
+     returns complete offers, so only pay for <code>/offer</code> when you need the breakdown.</p>
+
+  <h2>Two rails, one challenge</h2>
+  <p>Every 402 lists both networks. A caller holding USDC on Base pays on Base; a caller
+     holding USDC on Solana pays on Solana. Same route, same price, same artifact.</p>
+  <div class="rails">
+    <div class="rail">
+      <span class="pill">EVM</span>
+      <h3>USDC on Base</h3>
+      <p style="margin:.4rem 0 .3rem;color:var(--muted);font-size:.9rem">
+        <code>base-sepolia</code> by default, <code>base</code> for mainnet. EIP-3009 transfer authorization.</p>
+      <code>0x40252CFDF8B20Ed757D61ff157719F33Ec332402</code>
+    </div>
+    <div class="rail">
+      <span class="pill">SVM</span>
+      <h3>USDC on Solana</h3>
+      <p style="margin:.4rem 0 .3rem;color:var(--muted);font-size:.9rem">
+        <code>solana</code> mainnet by default, <code>solana-devnet</code> for testing. SPL transfer.</p>
+      <code>WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW</code>
+    </div>
+  </div>
+
+  <h2>How a query flows</h2>
+  <div class="flow">
+    <div class="step"><b>402</b><small>quote in USDC on<br>Base <i>and</i> Solana</small></div>
+    <div class="arrow">&rarr;</div>
+    <div class="step"><b>sign</b><small>client picks a rail<br>and signs</small></div>
+    <div class="arrow">&rarr;</div>
+    <div class="step"><b>retry</b><small>same request +<br><code>X-PAYMENT</code></small></div>
+    <div class="arrow">&rarr;</div>
+    <div class="step"><b>200</b><small>rooms in body,<br>receipt in header</small></div>
+  </div>
+
+  <h2>Quickstart</h2>
+  <pre><code># 1. Run the service (works immediately — no keys needed)
+cp .env.example .env
+npm run dev                # http://localhost:4023
+
+# 2. See the dual-rail 402 quote (no wallet needed)
+curl -s "http://localhost:4023/search?cityCode=NYC&amp;checkInDate=2026-09-15&amp;checkOutDate=2026-09-18" \
+  | jq '.accepts[] | {network, payTo, maxAmountRequired}'
+
+# 3. Pay for real on Base Sepolia (free test USDC: faucet.circle.com)
+export PRIVATE_KEY=0x…
+npm run client             # searches a city, then pulls detail on the cheapest room</code></pre>
+
+  <h2>Live data vs fixtures</h2>
+  <p class="note">
+    Amadeus is a keyed API, so the service is <b>env-gated</b>: set
+    <code>AMADEUS_CLIENT_ID</code> and <code>AMADEUS_CLIENT_SECRET</code>
+    (<a href="https://developers.amadeus.com">free sandbox keys</a>, no card) and every
+    route hits the real Hotel Search API. Without them you get deterministic fixtures
+    instead, so the demo always runs. <b>Every response carries a <code>source</code>
+    field</b> — <code>"amadeus"</code> or <code>"fixture"</code> — so a caller is never
+    guessing which it got. Never quote a fixture rate as a real price.
+  </p>
+
+  <footer>
+    Apache-2.0 · Part of the <a href="https://github.com/nirholas/x402-suite">x402 Suite</a> ·
+    Built on the <a href="https://x402.org">x402 protocol</a> ·
+    <a href="mailto:nichxbt@gmail.com">nichxbt@gmail.com</a>
+  </footer>
+</div>
+</body>
+</html>

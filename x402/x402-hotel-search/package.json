@@ -1,0 +1,63 @@
+{
+  "name": "x402-hotel-search",
+  "version": "0.1.0",
+  "description": "x402-hotel-search is a TypeScript Express service that searches hotel offers by city and dates and prices one offer, charging $0.005 or $0.003 in USDC per call over x402 on Base or Solana; it serves generated fixtures unless Amadeus keys are set.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "nirholas <nichxbt@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nirholas/x402-hotel-search"
+  },
+  "homepage": "https://nirholas.github.io/x402-hotel-search/",
+  "keywords": [
+    "x402",
+    "http-402",
+    "usdc",
+    "base",
+    "solana",
+    "ai-agents",
+    "agentic-commerce",
+    "micropayments",
+    "hotels",
+    "hotel-search",
+    "amadeus",
+    "travel",
+    "express",
+    "typescript"
+  ],
+  "scripts": {
+    "dev": "tsx src/server.ts",
+    "build": "tsc",
+    "schemas": "tsx scripts/gen-schemas.ts",
+    "start": "node dist/server.js",
+    "client": "tsx examples/agent-client.ts"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "x402": "^1.2.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "viem": "^2.58.10",
+    "x402-fetch": "^1.2.0"
+  },
+  "engines": {
+    "node": "^22.20.0 || >=24.5.0"
+  },
+  "overrides": {
+    "decode-uri-component@<=0.5.0": "^0.5.1",
+    "decode-uri-component@<=0.4.2": "^0.5.1",
+    "zod@<4.6.6": "^4.6.6",
+    "uuid@<11.1.1": "^11.1.1",
+    "ws@>=8.0.0 <8.23.0": "^8.23.1",
+    "ws@>=7.0.0 <7.5.14": "^7.5.14"
+  },
+  "bugs": {
+    "url": "https://github.com/nirholas/x402-hotel-search/issues"
+  }
+}

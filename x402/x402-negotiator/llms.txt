@@ -1,0 +1,28 @@
+# x402-negotiator
+
+> x402-negotiator is a TypeScript Express service that lets two agents negotiate a price through signed, hash-chained offer, counter and agreement instruments, and charges $0.001 per move in USDC over x402 on Base or Solana.
+
+Each paid move returns a signed instrument in the response body. Signatures are HMAC-SHA256 under the operator's SIGNING_SECRET, so only the server can check them; parties are unauthenticated labels. It records what was agreed and never moves money. Bodies that fail validation and unknown instrument ids are refused before the payment settles; refusals for the thread's state are paid and return a signed rejection. Apache-2.0.
+
+## Docs
+
+- [README](https://github.com/nirholas/x402-negotiator/blob/HEAD/README.md): install, usage and reference
+- [Quickstart](https://github.com/nirholas/x402-negotiator/blob/HEAD/README.md#quickstart)
+- [Routes](https://github.com/nirholas/x402-negotiator/blob/HEAD/README.md#routes)
+- [What an instrument proves](https://github.com/nirholas/x402-negotiator/blob/HEAD/README.md#what-an-instrument-proves)
+- [Reading a counter](https://github.com/nirholas/x402-negotiator/blob/HEAD/README.md#reading-a-counter)
+- [Payment behaviour](https://github.com/nirholas/x402-negotiator/blob/HEAD/README.md#payment-behaviour)
+- [Configuration](https://github.com/nirholas/x402-negotiator/blob/HEAD/README.md#configuration)
+- [For AI agents](https://github.com/nirholas/x402-negotiator/blob/HEAD/README.md#for-ai-agents)
+- [FAQ](https://github.com/nirholas/x402-negotiator/blob/HEAD/README.md#faq)
+- [AGENTS.md](https://github.com/nirholas/x402-negotiator/blob/HEAD/AGENTS.md): guidance for coding agents
+- [Full text for LLMs](https://github.com/nirholas/x402-negotiator/blob/HEAD/llms-full.txt): the README inlined
+
+## Project
+
+- [Source](https://github.com/nirholas/x402-negotiator)
+- [Issues](https://github.com/nirholas/x402-negotiator/issues)
+- [Discussions](https://github.com/nirholas/x402-negotiator/discussions)
+- [Homepage](https://nirholas.github.io/x402-negotiator/)
+- [three.ws](https://three.ws): the platform this is part of
+- [All repositories by nirholas](https://github.com/nirholas/nirholas#readme)

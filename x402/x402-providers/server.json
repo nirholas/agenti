@@ -1,0 +1,50 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.nirholas/x402-providers",
+  "title": "x402 Providers",
+  "description": "Provider pages for the x402 economy: every operator's endpoints, prices, venues and signals.",
+  "websiteUrl": "https://three.ws/providers",
+  "repository": {
+    "url": "https://github.com/nirholas/x402-providers",
+    "source": "github"
+  },
+  "version": "1.0.1",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://x402-providers.nirholas-api.workers.dev/mcp"
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@nirholas/x402-providers",
+      "version": "1.0.1",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "X402_FACILITATORS",
+          "description": "Comma-separated facilitator base URLs to sweep (default: PayAI and Coinbase CDP).",
+          "format": "string",
+          "isRequired": false
+        },
+        {
+          "name": "CATALOG_URL",
+          "description": "Read the catalog from a snapshot URL (e.g. a deployment's /api/catalog.json) instead of sweeping live.",
+          "format": "string",
+          "isRequired": false
+        },
+        {
+          "name": "LIVE_MAX_ITEMS",
+          "description": "Listings per facilitator per type on a live sweep.",
+          "format": "number",
+          "isRequired": false,
+          "default": "500"
+        }
+      ]
+    }
+  ]
+}

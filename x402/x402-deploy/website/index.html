@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>x402-deploy: CLI to monetize APIs and MCP servers with x402 payments</title>
+    <meta name="description" content="x402-deploy is a CLI and library that wraps an API or MCP server in an x402 (HTTP 402) payment gateway, deploys it to Railway, Fly.io, Vercel or Docker, and reports earnings.">
+    <link rel="canonical" href="https://x402-deploy-web.modelcontextprotocol.name/">
+
+    <!-- Open Graph and Twitter -->
+    <meta property="og:title" content="x402-deploy: CLI to monetize APIs and MCP servers with x402 payments">
+    <meta property="og:description" content="CLI and library that wraps an API or MCP server in an x402 (HTTP 402) payment gateway, deploys it, and reports earnings.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://x402-deploy-web.modelcontextprotocol.name/">
+    <meta property="og:site_name" content="x402-deploy">
+    <meta property="og:image" content="https://raw.githubusercontent.com/nirholas/x402-deploy/main/plugins/x402-deploy/.claude-plugin/icon.png">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="x402-deploy: CLI to monetize APIs and MCP servers with x402 payments">
+    <meta name="twitter:description" content="CLI and library that wraps an API or MCP server in an x402 (HTTP 402) payment gateway, deploys it, and reports earnings.">
+    <meta name="twitter:image" content="https://raw.githubusercontent.com/nirholas/x402-deploy/main/plugins/x402-deploy/.claude-plugin/icon.png">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"x402-deploy","description":"CLI and library that wraps an API or MCP server in an x402 (HTTP 402) payment gateway, deploys it to Railway, Fly.io, Vercel or Docker, and reports earnings.","applicationCategory":"DeveloperApplication","operatingSystem":"Node.js 22.20+ or 24.5+","softwareVersion":"0.1.3","url":"https://x402-deploy-web.modelcontextprotocol.name/","downloadUrl":"https://www.npmjs.com/package/@nirholas/x402-deploy","codeRepository":"https://github.com/nirholas/x402-deploy","programmingLanguage":"TypeScript","author":{"@type":"Person","name":"nirholas","url":"https://github.com/nirholas"}}</script>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --black: #000000;
+            --white: #FFFFFF;
+            --gray-50: #F9FAFB;
+            --gray-100: #F3F4F6;
+            --gray-200: #E5E7EB;
+            --gray-300: #D1D5DB;
+            --gray-400: #9CA3AF;
+            --gray-500: #6B7280;
+            --gray-600: #4B5563;
+            --gray-700: #374151;
+            --gray-800: #1F2937;
+            --gray-900: #111827;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            background: var(--white);
+            color: var(--black);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+        
+        code, pre {
+            font-family: 'JetBrains Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
+        }
+        
+        /* Navigation */
+        nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--gray-200);
+        }
+        
+        .nav-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .logo {
+            font-size: 24px;
+            font-weight: 600;
+            letter-spacing: -0.5px;
+            color: var(--black);
+            text-decoration: none;
+        }
+        
+        .nav-links {
+            display: flex;
+            gap: 40px;
+            list-style: none;
+        }
+        
+        .nav-links a {
+            color: var(--gray-700);
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            transition: var(--transition);
+        }
+        
+        .nav-links a:hover {
+            color: var(--black);
+        }
+        
+        /* Hero Section */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 120px 40px 80px;
+            position: relative;
+        }
+        
+        .hero-content {
+            max-width: 900px;
+            animation: fadeInUp 1s ease-out;
+        }
+        
+        h1 {
+            font-size: clamp(48px, 8vw, 96px);
+            font-weight: 700;
+            letter-spacing: -0.05em;
+            line-height: 1.1;
+            margin-bottom: 30px;
+        }
+        
+        .hero p {
+            font-size: clamp(18px, 3vw, 24px);
+            color: var(--gray-600);
+            margin-bottom: 50px;
+            font-weight: 400;
+            letter-spacing: -0.01em;
+        }
+        
+        .cta-group {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            padding: 18px 36px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 12px;
+            text-decoration: none;
+            transition: var(--transition);
+            display: inline-block;
+            border: none;
+            cursor: pointer;
+        }
+        
+        .btn-primary {
+            background: var(--black);
+            color: var(--white);
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+        }
+        
+        .btn-secondary {
+            background: var(--white);
+            color: var(--black);
+            border: 2px solid var(--gray-200);
+        }
+        
+        .btn-secondary:hover {
+            border-color: var(--black);
+            transform: translateY(-2px);
+        }
+        
+        /* Code Demo */
+        .code-demo {
+            margin-top: 80px;
+            max-width: 700px;
+            margin-left: auto;
+            margin-right: auto;
+            animation: fadeInUp 1s ease-out 0.3s backwards;
+        }
+        
+        .terminal {
+            background: var(--black);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.3);
+        }
+        
+        .terminal-header {
+            background: var(--gray-900);
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .terminal-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--gray-600);
+        }
+        
+        .terminal-dot:nth-child(1) { background: #FF5F56; }
+        .terminal-dot:nth-child(2) { background: #FFBD2E; }
+        .terminal-dot:nth-child(3) { background: #27C93F; }
+        
+        .terminal-body {
+            padding: 30px;
+            font-size: 14px;
+            line-height: 1.8;
+            color: var(--gray-300);
+        }
+        
+        .terminal-line {
+            margin-bottom: 10px;
+            opacity: 0;
+            animation: typeLine 0.5s ease-out forwards;
+        }
+        
+        .terminal-line:nth-child(1) { animation-delay: 1s; }
+        .terminal-line:nth-child(2) { animation-delay: 1.3s; }
+        .terminal-line:nth-child(3) { animation-delay: 1.6s; }
+        .terminal-line:nth-child(4) { animation-delay: 1.9s; }
+        
+        .prompt { color: #27C93F; }
+        .command { color: var(--white); font-weight: 500; }
+        .output { color: var(--gray-500); }
+        .success { color: #27C93F; }
+        
+        /* Features Section */
+        .section {
+            padding: 120px 40px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .section-header {
+            text-align: center;
+            margin-bottom: 80px;
+        }
+        
+        .section-header h2 {
+            font-size: clamp(36px, 6vw, 56px);
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            margin-bottom: 20px;
+        }
+        
+        .section-header p {
+            font-size: 20px;
+            color: var(--gray-600);
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 40px;
+        }
+        
+        .feature-card {
+            padding: 40px;
+            border-radius: 20px;
+            background: var(--gray-50);
+            border: 1px solid var(--gray-200);
+            transition: var(--transition);
+        }
+        
+        .feature-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08);
+            border-color: var(--gray-300);
+        }
+        
+        .feature-icon {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            font-size: 36px;
+            margin-bottom: 20px;
+            display: block;
+        }
+        
+        .feature-card h3 {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            letter-spacing: -0.02em;
+        }
+        
+        .feature-card p {
+            color: var(--gray-600);
+            line-height: 1.7;
+            font-size: 16px;
+        }
+        
+        /* How It Works */
+        .steps {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 60px;
+            margin-top: 80px;
+        }
+        
+        .step {
+            text-align: center;
+        }
+        
+        .step-number {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: var(--black);
+            color: var(--white);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: 700;
+            margin: 0 auto 24px;
+        }
+        
+        .step h3 {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+        
+        .step p {
+            color: var(--gray-600);
+            line-height: 1.7;
+        }
+        
+        /* Capabilities Grid */
+        .capabilities {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 2px;
+            background: var(--gray-200);
+            border-radius: 20px;
+            overflow: hidden;
+            margin-top: 60px;
+        }
+        
+        .capability {
+            background: var(--white);
+            padding: 50px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        
+        .capability-title {
+            font-size: 18px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .capability-icon {
+            font-size: 24px;
+        }
+        
+        .capability-desc {
+            color: var(--gray-600);
+            line-height: 1.7;
+            font-size: 15px;
+        }
+        
+        /* Stats */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 60px;
+            text-align: center;
+            margin: 100px 0;
+            padding: 80px 40px;
+            border-top: 1px solid var(--gray-200);
+            border-bottom: 1px solid var(--gray-200);
+        }
+        
+        .stat-number {
+            font-size: 56px;
+            font-weight: 700;
+            letter-spacing: -0.04em;
+            margin-bottom: 8px;
+        }
+        
+        .stat-label {
+            color: var(--gray-600);
+            font-size: 16px;
+        }
+        
+        /* Pricing Section */
+        .pricing-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            margin-top: 60px;
+        }
+        
+        .pricing-card {
+            background: var(--white);
+            border: 2px solid var(--gray-200);
+            border-radius: 20px;
+            padding: 50px;
+            transition: var(--transition);
+        }
+        
+        .pricing-card.featured {
+            background: var(--black);
+            color: var(--white);
+            border-color: var(--black);
+            transform: scale(1.05);
+        }
+        
+        .pricing-card:hover {
+            border-color: var(--black);
+            transform: translateY(-8px);
+        }
+        
+        .pricing-card.featured:hover {
+            transform: scale(1.05) translateY(-8px);
+        }
+        
+        .pricing-name {
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 16px;
+            color: var(--gray-500);
+        }
+        
+        .pricing-card.featured .pricing-name {
+            color: var(--gray-400);
+        }
+        
+        .pricing-price {
+            font-size: 48px;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            margin-bottom: 8px;
+        }
+        
+        .pricing-period {
+            color: var(--gray-500);
+            margin-bottom: 30px;
+        }
+        
+        .pricing-card.featured .pricing-period {
+            color: var(--gray-400);
+        }
+        
+        .pricing-features {
+            list-style: none;
+            margin-bottom: 40px;
+        }
+        
+        .pricing-features li {
+            padding: 12px 0;
+            border-bottom: 1px solid var(--gray-200);
+            font-size: 15px;
+        }
+        
+        .pricing-card.featured .pricing-features li {
+            border-bottom-color: var(--gray-800);
+            color: var(--gray-200);
+        }
+        
+        .pricing-features li:last-child {
+            border-bottom: none;
+        }
+        
+        /* CTA Section */
+        .cta-section {
+            background: var(--black);
+            color: var(--white);
+            text-align: center;
+            padding: 120px 40px;
+            border-radius: 40px;
+            margin: 0 40px;
+        }
+        
+        .cta-section h2 {
+            font-size: clamp(36px, 6vw, 64px);
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            margin-bottom: 30px;
+        }
+        
+        .cta-section p {
+            font-size: 20px;
+            color: var(--gray-400);
+            margin-bottom: 50px;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        .cta-section .btn-primary {
+            background: var(--white);
+            color: var(--black);
+        }
+        
+        /* Footer */
+        footer {
+            padding: 80px 40px 40px;
+            border-top: 1px solid var(--gray-200);
+            margin-top: 120px;
+        }
+        
+        .footer-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 60px;
+            margin-bottom: 60px;
+        }
+        
+        .footer-section h4 {
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 20px;
+            color: var(--gray-900);
+        }
+        
+        .footer-section ul {
+            list-style: none;
+        }
+        
+        .footer-section li {
+            margin-bottom: 12px;
+        }
+        
+        .footer-section a {
+            color: var(--gray-600);
+            text-decoration: none;
+            font-size: 15px;
+            transition: var(--transition);
+        }
+        
+        .footer-section a:hover {
+            color: var(--black);
+        }
+        
+        .footer-bottom {
+            text-align: center;
+            padding-top: 40px;
+            border-top: 1px solid var(--gray-200);
+            color: var(--gray-500);
+            font-size: 14px;
+        }
+        
+        /* Animations */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        @keyframes typeLine {
+            to {
+                opacity: 1;
+            }
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .nav-links {
+                display: none;
+            }
+            
+            .capabilities {
+                grid-template-columns: 1fr;
+            }
+            
+            .pricing-card.featured {
+                transform: none;
+            }
+            
+            .cta-section {
+                margin: 0 20px;
+                padding: 80px 30px;
+            }
+        }
+        
+        /* Smooth Scroll */
+        html {
+            scroll-behavior: smooth;
+        }
+        
+        /* Selection */
+        ::selection {
+            background: var(--black);
+            color: var(--white);
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav>
+        <div class="nav-container">
+            <a href="#" class="logo">x402-deploy</a>
+            <ul class="nav-links">
+                <li><a href="#features">Features</a></li>
+                <li><a href="#how">How it works</a></li>
+                <li><a href="#faq">FAQ</a></li>
+                <li><a href="https://github.com/nirholas/x402-deploy" target="_blank" rel="noopener">GitHub</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <header class="hero">
+        <div class="hero-content">
+            <h1>Turn an API or MCP server<br>into a paid x402 service</h1>
+            <p>x402-deploy is a CLI and library that wraps your API or MCP server in an HTTP 402 payment gateway, deploys it to Railway, Fly.io, Vercel or Docker, and reports earnings.</p>
+
+            <div class="cta-group">
+                <a href="#how" class="btn btn-primary">Get Started</a>
+                <a href="https://github.com/nirholas/x402-deploy" class="btn btn-secondary">View on GitHub</a>
+            </div>
+
+            <div class="code-demo">
+                <div class="terminal">
+                    <div class="terminal-header">
+                        <span class="terminal-dot"></span>
+                        <span class="terminal-dot"></span>
+                        <span class="terminal-dot"></span>
+                    </div>
+                    <div class="terminal-body">
+                        <div class="terminal-line"><span class="prompt">$</span> <span class="command">npm install -g @nirholas/x402-deploy</span></div>
+                        <div class="terminal-line"><span class="prompt">$</span> <span class="command">x402-deploy init</span></div>
+                        <div class="terminal-line"><span class="prompt">$</span> <span class="command">x402-deploy deploy --dry-run</span></div>
+                        <div class="terminal-line"><span class="prompt">$</span> <span class="command">x402-deploy deploy</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main>
+    <!-- Facts -->
+    <div class="stats">
+        <div class="stat">
+            <div class="stat-number">4</div>
+            <div class="stat-label">Deploy targets</div>
+        </div>
+        <div class="stat">
+            <div class="stat-number">5</div>
+            <div class="stat-label">EVM networks</div>
+        </div>
+        <div class="stat">
+            <div class="stat-number">3</div>
+            <div class="stat-label">Stablecoins (USDC, USDT, DAI)</div>
+        </div>
+        <div class="stat">
+            <div class="stat-number">20</div>
+            <div class="stat-label">CLI commands</div>
+        </div>
+    </div>
+
+    <!-- Features Section -->
+    <section class="section" id="features">
+        <div class="section-header">
+            <h2>What it does</h2>
+            <p>Everything here is implemented in the repository.</p>
+        </div>
+
+        <div class="features-grid">
+            <div class="feature-card">
+                <span class="feature-icon">402</span>
+                <h3>Payment gateway</h3>
+                <p>Requests without payment get a 402 with the price. Paid requests are verified and settled through a facilitator before your resource is released, with a replay guard on the EIP-3009 nonce.</p>
+            </div>
+
+            <div class="feature-card">
+                <span class="feature-icon">CLI</span>
+                <h3>Deploy from the terminal</h3>
+                <p>Railway, Fly.io, Vercel or Docker. Run <code>deploy --dry-run</code> to preview the plan first.</p>
+            </div>
+
+            <div class="feature-card">
+                <span class="feature-icon">USDC</span>
+                <h3>Stablecoin payments</h3>
+                <p>USDC on Base, Base Sepolia, Arbitrum One, Polygon and Ethereum, plus USDT and DAI where configured. Payments settle to the wallet address you set.</p>
+            </div>
+
+            <div class="feature-card">
+                <span class="feature-icon">MCP</span>
+                <h3>MCP servers</h3>
+                <p>Projects that use <code>@modelcontextprotocol/sdk</code> are detected, and <code>wrapMcpServer</code> puts the gateway in front of the <code>/mcp</code> endpoint.</p>
+            </div>
+
+            <div class="feature-card">
+                <span class="feature-icon">$/call</span>
+                <h3>Route pricing</h3>
+                <p>Per-call, tiered, subscription and dynamic models, with wildcard patterns such as <code>GET /api/*</code> and optional per-route rate limits.</p>
+            </div>
+
+            <div class="feature-card">
+                <span class="feature-icon">scan</span>
+                <h3>Discovery and analytics</h3>
+                <p>Optional x402scan registration, a <code>/.well-known/x402</code> document, and <code>analytics</code>, <code>watch</code> and <code>withdraw</code> commands.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works -->
+    <section class="section" id="how">
+        <div class="section-header">
+            <h2>How it works</h2>
+            <p>Three commands from an existing project to a deployed paid service.</p>
+        </div>
+
+        <div class="steps">
+            <div class="step">
+                <div class="step-number">1</div>
+                <h3>Initialize</h3>
+                <p>Run <code>x402-deploy init</code> in your project. It detects MCP servers, Express, Hono, Next.js and FastAPI, then asks for your receiving wallet address, network, pricing and provider.</p>
+            </div>
+
+            <div class="step">
+                <div class="step-number">2</div>
+                <h3>Deploy</h3>
+                <p>Run <code>x402-deploy deploy</code>. It builds the project with the gateway wrapper and deploys it to the provider in your config.</p>
+            </div>
+
+            <div class="step">
+                <div class="step-number">3</div>
+                <h3>Track earnings</h3>
+                <p>Use <code>x402-deploy analytics</code> for route stats, or <code>x402-deploy dashboard &lt;project&gt;</code> if you run a dashboard API.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq">
+        <div class="section-header">
+            <h2>FAQ</h2>
+            <p>Short answers. The README has the full list.</p>
+        </div>
+
+        <div class="capabilities">
+            <div class="capability">
+                <div class="capability-title">What is x402?</div>
+                <div class="capability-desc">An open protocol that uses the HTTP 402 Payment Required status for per-request stablecoin payments. x402-deploy adds it to your API or MCP server.</div>
+            </div>
+
+            <div class="capability">
+                <div class="capability-title">Do I have to change my code?</div>
+                <div class="capability-desc">No. The gateway sits in front of your routes. You can also embed it with <code>wrapExpressApp</code>, <code>wrapMcpServer</code> or <code>x402Middleware</code> from <code>@nirholas/x402-deploy/gateway</code>.</div>
+            </div>
+
+            <div class="capability">
+                <div class="capability-title">Which chains are supported?</div>
+                <div class="capability-desc">Base (recommended), Base Sepolia for testing, Arbitrum One, Polygon and Ethereum. Solana is not supported yet.</div>
+            </div>
+
+            <div class="capability">
+                <div class="capability-title">What does it need?</div>
+                <div class="capability-desc">Node.js 22.20 or newer (or 24.5+), a public wallet address, and a deploy token for Railway, Fly.io or Vercel. Docker needs none.</div>
+            </div>
+
+            <div class="capability">
+                <div class="capability-title">How is it licensed?</div>
+                <div class="capability-desc">All rights reserved. See the <a href="https://github.com/nirholas/x402-deploy/blob/main/LICENSE">LICENSE</a> file.</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="cta-section">
+        <h2>Try it on a project</h2>
+        <p>Install the CLI from npm, run <code>x402-deploy init</code>, and preview with <code>deploy --dry-run</code>.</p>
+        <a href="https://github.com/nirholas/x402-deploy#quick-start" class="btn btn-primary">Read the quick start</a>
+    </section>
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <div class="footer-section">
+                <h4>Product</h4>
+                <ul>
+                    <li><a href="#features">Features</a></li>
+                    <li><a href="#faq">FAQ</a></li>
+                    <li><a href="https://x402-deploy.modelcontextprotocol.name/">Documentation</a></li>
+                    <li><a href="https://github.com/nirholas/x402-deploy/blob/main/CHANGELOG.md">Changelog</a></li>
+                </ul>
+            </div>
+
+            <div class="footer-section">
+                <h4>Developers</h4>
+                <ul>
+                    <li><a href="https://github.com/nirholas/x402-deploy">GitHub</a></li>
+                    <li><a href="https://www.npmjs.com/package/@nirholas/x402-deploy">npm package</a></li>
+                    <li><a href="https://github.com/nirholas/x402-deploy/blob/main/CONTRIBUTING.md">Contributing</a></li>
+                </ul>
+            </div>
+
+            <div class="footer-section">
+                <h4>Legal</h4>
+                <ul>
+                    <li><a href="https://github.com/nirholas/x402-deploy/blob/main/LICENSE">License</a></li>
+                    <li><a href="https://github.com/nirholas/x402-deploy/blob/main/SECURITY.md">Security</a></li>
+                    <li><a href="https://github.com/nirholas/x402-deploy/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a></li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="footer-bottom">
+            <p>&copy; 2026 nirholas. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script>
+        // Smooth scroll for anchor links
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        });
+
+        // Parallax effect for hero
+        window.addEventListener('scroll', () => {
+            const scrolled = window.pageYOffset;
+            const hero = document.querySelector('.hero-content');
+            if (hero && scrolled < window.innerHeight) {
+                hero.style.transform = `translateY(${scrolled * 0.5}px)`;
+                hero.style.opacity = 1 - (scrolled / window.innerHeight) * 0.8;
+            }
+        });
+
+        // Intersection Observer for fade-in animations
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: '0px 0px -50px 0px'
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.style.animation = 'fadeInUp 0.8s ease-out forwards';
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.feature-card, .step, .capability, .pricing-card').forEach(el => {
+            observer.observe(el);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+{
+  "name": "x402-skill-registry",
+  "version": "0.1.0",
+  "description": "Self-hosted registry of x402-paid agent skills: services register signed, dual-rail listings for $0.01 and agents search them for $0.001 in USDC on Base or Solana",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "nirholas <nichxbt@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nirholas/x402-skill-registry"
+  },
+  "homepage": "https://nirholas.github.io/x402-skill-registry/",
+  "keywords": [
+    "x402",
+    "micropayments",
+    "usdc",
+    "solana",
+    "base",
+    "ai-agents",
+    "agentic-commerce",
+    "http-402",
+    "registry",
+    "agent-discovery",
+    "skill-md",
+    "marketplace",
+    "express",
+    "typescript",
+    "x402-payments",
+    "skill-registry",
+    "claude-code-plugin"
+  ],
+  "scripts": {
+    "dev": "tsx src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "client": "tsx examples/agent-client.ts"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "x402": "^1.2.0"
+  },
+  "optionalDependencies": {
+    "@three-ws/x402-payment-modal": "^1.2.1",
+    "@solana/web3.js": "^3.2.1",
+    "@solana/spl-token": "^0.4.9"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "viem": "^2.58.10",
+    "x402-fetch": "^1.2.0",
+    "bigint-buffer": "file:vendor/bigint-buffer"
+  },
+  "overrides": {
+    "decode-uri-component@<=0.5.0": "^0.5.1",
+    "decode-uri-component@<=0.4.2": "^0.5.1",
+    "zod@<4.6.6": "^4.6.6",
+    "stream-json@<=3.5.0": "^3.6.0",
+    "stream-json@<3.6.0": "^3.6.0",
+    "stream-json@<=3.4.0": "^3.6.0",
+    "uuid@<11.1.1": "^11.1.1",
+    "bigint-buffer": "$bigint-buffer",
+    "ws@>=8.0.0 <8.23.0": "^8.23.1",
+    "ws@>=7.0.0 <7.5.14": "^7.5.14"
+  }
+}

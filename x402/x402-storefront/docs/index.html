@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>x402-storefront: self-hosted store that sells digital and physical goods for USDC over x402</title>
+<meta name="description" content="x402-storefront is a self-hosted TypeScript store where AI agents and browsers pay per item in USDC on Base or Solana over x402 and receive a signed download link or order confirmation in the response.">
+<link rel="canonical" href="https://nirholas.github.io/x402-storefront/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="https://nirholas.github.io/x402-storefront/llms.txt" title="llms.txt">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="x402-storefront">
+<meta property="og:title" content="x402-storefront: self-hosted store that sells digital and physical goods for USDC over x402">
+<meta property="og:description" content="x402-storefront is a self-hosted TypeScript store where AI agents and browsers pay per item in USDC on Base or Solana over x402 and receive a signed download link or order confirmation in the response.">
+<meta property="og:url" content="https://nirholas.github.io/x402-storefront/">
+<meta property="og:image" content="https://nirholas.github.io/x402-storefront/og.svg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="x402-storefront: self-hosted store that sells digital and physical goods for USDC over x402">
+<meta name="twitter:description" content="x402-storefront is a self-hosted TypeScript store where AI agents and browsers pay per item in USDC on Base or Solana over x402 and receive a signed download link or order confirmation in the response.">
+<meta name="twitter:image" content="https://nirholas.github.io/x402-storefront/og.svg">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "x402-storefront",
+  "description": "x402-storefront is a self-hosted TypeScript store where AI agents and browsers pay per item in USDC on Base or Solana over x402 and receive a signed download link or order confirmation in the response.",
+  "codeRepository": "https://github.com/nirholas/x402-storefront",
+  "url": "https://nirholas.github.io/x402-storefront/",
+  "programmingLanguage": "TypeScript",
+  "runtimePlatform": "Node.js",
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "author": {
+    "@type": "Person",
+    "name": "nirholas",
+    "url": "https://github.com/nirholas"
+  }
+}</script>
+<style>
+  :root {
+    --accent: #0052ff; --bg: #ffffff; --fg: #10131a; --muted: #5a6072;
+    --card: #f5f6fa; --border: #e3e5ec; --code: #0e1118; --codefg: #d6e0ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b0c10; --fg: #e8eaf2; --muted: #9aa1b5; --card: #15171e;
+            --border: #262a35; --code: #10131c; --codefg: #cdd8f5; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 0 1.25rem; }
+  .hero { padding: 4.5rem 0 3rem; text-align: center; }
+  .hero h1 { font-size: 2.6rem; margin: 0 0 .4rem; letter-spacing: -.02em; }
+  .hero h1 span { color: var(--accent); }
+  .hero p.tag { font-size: 1.2rem; color: var(--muted); max-width: 620px; margin: 0 auto 1.6rem; }
+  .install { display: inline-block; background: var(--code); color: var(--codefg);
+             font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .95rem;
+             padding: .7rem 1.2rem; border-radius: 10px; }
+  .links { margin-top: 1.4rem; display: flex; gap: .8rem; justify-content: center; flex-wrap: wrap; }
+  .links a { display: inline-block; padding: .55rem 1.1rem; border-radius: 8px; text-decoration: none;
+             font-weight: 600; font-size: .92rem; }
+  .links a.primary { background: var(--accent); color: #fff; }
+  .links a.ghost { border: 1px solid var(--border); color: var(--fg); }
+  h2 { font-size: 1.5rem; margin: 3rem 0 1rem; letter-spacing: -.01em; }
+  table { width: 100%; border-collapse: collapse; font-size: .93rem; }
+  th, td { text-align: left; padding: .6rem .7rem; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; }
+  td.price { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+  pre { background: var(--code); color: var(--codefg); border-radius: 12px; padding: 1.1rem 1.3rem;
+        overflow-x: auto; font-size: .85rem; line-height: 1.55; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .flow { display: flex; align-items: center; justify-content: center; gap: .6rem; flex-wrap: wrap;
+          background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.4rem; }
+  .flow .step { text-align: center; padding: .7rem 1rem; border-radius: 10px; background: var(--bg);
+                border: 1px solid var(--border); min-width: 120px; }
+  .flow .step b { display: block; font-size: 1.05rem; }
+  .flow .step small { color: var(--muted); }
+  .flow .arrow { color: var(--accent); font-size: 1.4rem; font-weight: 700; }
+  .rails { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
+  .rail { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.1rem 1.2rem; }
+  .rail h3 { margin: 0 0 .3rem; font-size: 1rem; }
+  .rail code { font-size: .78rem; word-break: break-all; color: var(--muted); }
+  .pill { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .04em;
+          padding: .2rem .6rem; border-radius: 999px; background: var(--accent); color: #fff; }
+  footer { margin: 4rem 0 2.5rem; text-align: center; color: var(--muted); font-size: .88rem; }
+  footer a { color: var(--accent); }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero">
+    <h1>x402-<span>storefront</span></h1>
+    <p class="tag">A self-hosted store with x402 checkout. Digital goods delivered in the paid
+      response; physical goods confirmed with signed fulfillment records.
+      Pay in USDC on <b>Base or Solana</b>, your client picks the rail. No accounts. A template with a demo catalog, not a hosted shop.</p>
+    <div class="install"><code>git clone https://github.com/nirholas/x402-storefront && cd x402-storefront && npm install && npm run dev</code></div>
+    <div class="links">
+      <a class="primary" href="https://github.com/nirholas/x402-storefront">GitHub</a>
+      <a class="ghost" href="tutorial.md">Tutorial</a>
+      <a class="ghost" href="api.md">API reference</a>
+      <a class="ghost" href="agents.md">For AI agents</a>
+      <a class="ghost" href="https://github.com/nirholas/x402-storefront/blob/main/skill.md">skill.md</a>
+      <a class="ghost" href="https://github.com/nirholas/x402-storefront/blob/main/public/.well-known/x402">.well-known/x402</a>
+    </div>
+  </section>
+
+  <h2>Pricing</h2>
+  <table>
+    <tr><th>Route</th><th>Price</th><th>You get back</th></tr>
+    <tr><td><code>GET /catalog</code></td><td class="price">free</td><td>Items, prices, buy routes</td></tr>
+    <tr><td><code>GET /buy/guide-agentic-commerce</code></td><td class="price">$0.05</td><td>Signed download grant + license (markdown guide)</td></tr>
+    <tr><td><code>GET /buy/dataset-http-402</code></td><td class="price">$0.02</td><td>Signed download grant + license (JSON dataset)</td></tr>
+    <tr><td><code>GET /buy/art-payment-required</code></td><td class="price">$0.01</td><td>Signed download grant + license (SVG art)</td></tr>
+    <tr><td><code>GET /buy/stickers-x402</code></td><td class="price">$0.10</td><td>Signed order confirmation + fulfillment record</td></tr>
+    <tr><td><code>GET /buy/tee-pay-per-call</code></td><td class="price">$0.25</td><td>Signed order confirmation + fulfillment record</td></tr>
+    <tr><td><code>GET /download/:token</code></td><td class="price">free</td><td>Purchased bytes (from a digital purchase)</td></tr>
+    <tr><td><code>GET /verify</code></td><td class="price">free</td><td>Signature check for any artifact</td></tr>
+  </table>
+  <p>All items and prices are configured in <code>config/catalog.json</code>, and each item's price is read from it.</p>
+
+  <h2>Two rails, one challenge</h2>
+  <p>Every 402 lists both networks. A buyer holding USDC on Base pays on Base; a buyer
+     holding USDC on Solana pays on Solana. Same route, same artifact, same price.</p>
+  <div class="rails">
+    <div class="rail">
+      <span class="pill">EVM</span>
+      <h3>USDC on Base</h3>
+      <p style="margin:.4rem 0 .3rem;color:var(--muted);font-size:.9rem">
+        <code>base-sepolia</code> by default, <code>base</code> for mainnet. EIP-3009 transfer authorization.</p>
+      <code>0x40252CFDF8B20Ed757D61ff157719F33Ec332402</code>
+    </div>
+    <div class="rail">
+      <span class="pill">SVM</span>
+      <h3>USDC on Solana</h3>
+      <p style="margin:.4rem 0 .3rem;color:var(--muted);font-size:.9rem">
+        <code>solana</code> mainnet by default, <code>solana-devnet</code> for testing. SPL transfer.</p>
+      <code>WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW</code>
+    </div>
+  </div>
+
+  <h2>How a purchase flows</h2>
+  <div class="flow">
+    <div class="step"><b>402</b><small>quote in USDC on<br>Base <i>and</i> Solana</small></div>
+    <div class="arrow">&rarr;</div>
+    <div class="step"><b>sign</b><small>client picks a rail<br>and signs</small></div>
+    <div class="arrow">&rarr;</div>
+    <div class="step"><b>retry</b><small>same request +<br><code>X-PAYMENT</code></small></div>
+    <div class="arrow">&rarr;</div>
+    <div class="step"><b>200</b><small>artifact in body,<br>receipt in header</small></div>
+  </div>
+
+  <h2>Quickstart</h2>
+  <pre><code># 1. Run the store
+cp .env.example .env       # ships with working payTo addresses for both rails
+npm run dev                # http://localhost:4021
+
+# 2. See the dual-rail 402 quote (no wallet needed)
+curl -s http://localhost:4021/buy/art-payment-required \
+  | jq '.accepts[] | {network, payTo, maxAmountRequired}'
+
+# 3. Buy for real on Base Sepolia (free test USDC: faucet.circle.com)
+export PRIVATE_KEY=0x…
+npm run client             # pays, verifies signature, downloads the asset</code></pre>
+
+  <h2>Human checkout demo</h2>
+  <p>The store ships a one-page checkout at <code>/</code> (see <code>public/index.html</code>)
+     built on the drop-in <code>@three-ws/x402-payment-modal</code>: every item gets a
+     <b>Pay &amp; buy</b> button, and the signed artifact renders in-page after payment.
+     The modal reads both rails from the 402 challenge: Phantom for Solana, an injected
+     wallet for Base.
+     Run <code>npm run dev</code> and open <a href="http://localhost:4021">localhost:4021</a>.</p>
+
+  <footer>
+    Apache-2.0 | Part of the <a href="https://github.com/nirholas/x402-suite">x402 Suite</a> |
+    Built on the <a href="https://x402.org">x402 protocol</a> |
+    <a href="mailto:nichxbt@gmail.com">nichxbt@gmail.com</a>
+  </footer>
+</div>
+</body>
+</html>

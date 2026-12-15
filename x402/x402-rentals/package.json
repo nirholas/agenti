@@ -1,0 +1,74 @@
+{
+  "name": "x402-rentals",
+  "version": "0.1.0",
+  "description": "Self-hosted TypeScript server that rents courts, rooms and equipment by the block: agents quote and reserve in USDC on Base or Solana over x402 and get the access code back",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "nirholas <nichxbt@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nirholas/x402-rentals"
+  },
+  "homepage": "https://nirholas.github.io/x402-rentals/",
+  "bugs": {
+    "url": "https://github.com/nirholas/x402-rentals/issues"
+  },
+  "keywords": [
+    "x402",
+    "micropayments",
+    "usdc",
+    "solana",
+    "base",
+    "ai-agents",
+    "agentic-commerce",
+    "http-402",
+    "rentals",
+    "booking",
+    "courts",
+    "equipment-hire",
+    "access-code",
+    "express",
+    "typescript",
+    "reservations"
+  ],
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "tsx src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "client": "tsx examples/agent-client.ts"
+  },
+  "dependencies": {
+    "@solana/spl-token": "^0.4.0",
+    "@solana/web3.js": "^3.2.1",
+    "@three-ws/x402-payment-modal": "^1.2.1",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "x402": "^1.2.0",
+    "x402-express": "^1.2.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "viem": "^2.58.10",
+    "x402-fetch": "^1.2.0",
+    "bigint-buffer": "file:vendor/bigint-buffer"
+  },
+  "engines": {
+    "node": "^22.20.0 || >=24.5.0"
+  },
+  "overrides": {
+    "decode-uri-component@<=0.5.0": "^0.5.1",
+    "decode-uri-component@<=0.4.2": "^0.5.1",
+    "zod@<4.6.6": "^4.6.6",
+    "stream-json@<=3.5.0": "^3.6.0",
+    "stream-json@<3.6.0": "^3.6.0",
+    "stream-json@<=3.4.0": "^3.6.0",
+    "uuid@<11.1.1": "^11.1.1",
+    "bigint-buffer": "$bigint-buffer",
+    "ws@>=8.0.0 <8.23.0": "^8.23.1",
+    "ws@>=7.0.0 <7.5.14": "^7.5.14"
+  }
+}

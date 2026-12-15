@@ -1,0 +1,738 @@
+{
+  "groups": [
+    {
+      "id": "sdk",
+      "title": "Clients, middleware and checkout"
+    },
+    {
+      "id": "mcp",
+      "title": "MCP servers and wallets"
+    },
+    {
+      "id": "facilitator",
+      "title": "Facilitators and settlement"
+    },
+    {
+      "id": "discovery",
+      "title": "Catalogs and discovery"
+    },
+    {
+      "id": "infra",
+      "title": "Agent commerce infrastructure"
+    },
+    {
+      "id": "supply-side",
+      "title": "Booking and store servers"
+    },
+    {
+      "id": "real-api",
+      "title": "Paid services on live APIs"
+    },
+    {
+      "id": "frontier",
+      "title": "Experimental agent services"
+    },
+    {
+      "id": "app",
+      "title": "Apps"
+    }
+  ],
+  "projects": [
+    {
+      "name": "vscode-x402",
+      "repo": "nirholas/vscode-x402",
+      "group": "sdk",
+      "license": "Apache-2.0",
+      "description": "VS Code extension to browse the x402 bazaar, decode 402 challenges and pay per call in USDC or $THREE.",
+      "commit": "7920a39df9df1862fefdf744879aef9310484260"
+    },
+    {
+      "name": "x402-deploy",
+      "repo": "nirholas/x402-deploy",
+      "group": "sdk",
+      "license": "All rights reserved",
+      "description": "x402-deploy: CLI and library that turns an API or MCP server into a paid x402 (HTTP 402) service. Adds a payment gateway, deploys to Railway, Fly.io, Vercel or Docker, and reports earnings. USDC on Base, Arbitrum, Polygon and Ethereum.",
+      "commit": "dca3f74e0c271b9b0f02fd95d27d04ab33a109ee"
+    },
+    {
+      "name": "x402-fetch",
+      "repo": "nirholas/x402-fetch",
+      "group": "sdk",
+      "license": "Apache-2.0",
+      "description": "Drop-in fetch wrapper that automatically pays x402 payment challenges with USDC on Base.",
+      "commit": "349a5a61462bf1db6694fcf40f4d3ade55865fad"
+    },
+    {
+      "name": "x402-modal",
+      "repo": "nirholas/x402-modal",
+      "group": "sdk",
+      "license": "All rights reserved",
+      "description": "Dependency-free x402 payment modal for web pages: wallet connect, sign, settle and receipt for any 402 endpoint.",
+      "commit": "d06f714f343c17f63ba19fbb113b0d8579224613"
+    },
+    {
+      "name": "x402-payment-modal",
+      "repo": "nirholas/x402-payment-modal",
+      "group": "sdk",
+      "license": "All rights reserved",
+      "description": "Drop-in x402 checkout modal for web and React apps: turns an HTTP 402 into a wallet payment on Solana or EVM (USDC via EIP-3009), with an Express and serverless Solana checkout backend.",
+      "commit": "e1dde1c6f1ad93bd2cc716ea3999699089e454ad"
+    },
+    {
+      "name": "x402-preflight",
+      "repo": "nirholas/x402-preflight",
+      "group": "sdk",
+      "license": "Apache-2.0",
+      "description": "Ask an x402 seller whether it can settle before you sign: verifies a signed payability attestation.",
+      "commit": "71caf4041bd0cac9690378055d37dc0cbc71c78b"
+    },
+    {
+      "name": "x402-server",
+      "repo": "nirholas/x402-server",
+      "group": "sdk",
+      "license": "Apache-2.0",
+      "description": "Merchant-side x402 library: issue 402 challenges, verify and settle payments on Solana first (and Base), and split platform fees.",
+      "commit": "f009b39476253c3f6b41168e7276975a23e91759"
+    },
+    {
+      "name": "agentcore-payments-mcp",
+      "repo": "nirholas/agentcore-payments-mcp",
+      "group": "mcp",
+      "license": "Apache-2.0",
+      "description": "MCP server for budget-capped agent payment sessions: pay x402 endpoints under spend limits, no private key held.",
+      "commit": "b41b39f35605fa8065fc7282cf4e675cc0f613ac"
+    },
+    {
+      "name": "ibm-x402-mcp",
+      "repo": "nirholas/ibm-x402-mcp",
+      "group": "mcp",
+      "license": "Apache-2.0",
+      "description": "Pay-per-call IBM Granite MCP server (chat, code, embeddings, analysis, forecast) paid in USDC on Solana via x402.",
+      "commit": "19a78713235c0b7e0a0864f8c54bbc37ad7c31d4"
+    },
+    {
+      "name": "onchain-agent-wallets",
+      "repo": "nirholas/onchain-agent-wallets",
+      "group": "mcp",
+      "license": "Apache-2.0",
+      "description": "MCP server giving an AI agent a Solana spending allowance capped on-chain, with guardrails and x402 payments.",
+      "commit": "01d90b7006ab54aa3475e3468a6ae8bfd7c1a777"
+    },
+    {
+      "name": "x402-bridge",
+      "repo": "nirholas/x402-bridge",
+      "group": "mcp",
+      "license": "Apache-2.0",
+      "description": "MCP stdio bridge that turns x402-paid HTTP endpoints into agent tools with automatic payment and spend caps.",
+      "commit": "c01f7f6c43f81ca9701e849a5eb88c44594c2741"
+    },
+    {
+      "name": "x402-payments-mcp",
+      "repo": "nirholas/x402-payments-mcp",
+      "group": "mcp",
+      "license": "Apache-2.0",
+      "description": "MCP server that lets an agent search the x402 bazaar and pay for services from its own Solana key, with spend caps.",
+      "commit": "702e148650d87453a626165ea2ac00d11985f4af"
+    },
+    {
+      "name": "loxley",
+      "repo": "nirholas/loxley",
+      "group": "facilitator",
+      "license": "Apache-2.0",
+      "description": "Open-source x402 payment rail for Robinhood Chain: a self-hostable facilitator, failover router SDK, settlement explorer and per-request escrow for USDG payments on eip155:4663, plus ERC-8004 agent identity deploys.",
+      "commit": "6675e86fc4612cfa62bd83b3face91e3b8cfdab3"
+    },
+    {
+      "name": "modelcontextprotocol.name",
+      "repo": "nirholas/modelcontextprotocol.name",
+      "group": "facilitator",
+      "license": "All rights reserved",
+      "description": "x402 payment facilitator source (TypeScript, EIP-3009 USDC settlement on Base), so MCP servers can charge AI agents per call.",
+      "commit": "526c1bb4543ad651c275192d2d61cb9e03f0708e"
+    },
+    {
+      "name": "robinhood-chain-x402",
+      "repo": "nirholas/robinhood-chain-x402",
+      "group": "facilitator",
+      "license": "All rights reserved",
+      "description": "hood402: TypeScript x402 payments in USDG on Robinhood Chain (chain ID 4663). Express and Hono paywall middleware, a paying fetch client with a spend cap, and a self-hostable facilitator. EIP-3009, gasless for the payer. npm hood402.",
+      "commit": "12bcf9bbfc9e7af55bb718d50612e5ed0bfcaa87"
+    },
+    {
+      "name": "x402-facilitator",
+      "repo": "nirholas/x402-facilitator",
+      "group": "facilitator",
+      "license": "All rights reserved",
+      "description": "x402 facilitator: self-hosted TypeScript service (Hono) that verifies signed x402 payments and settles USDC on Base, Arbitrum and Ethereum with its own gas wallet. EIP-3009, payer pays no gas. HTTP 402 /verify and /settle API.",
+      "commit": "2512e34bffa71290001f2409f3cf294f83687154"
+    },
+    {
+      "name": "x402-gate",
+      "repo": "nirholas/x402-gate",
+      "group": "facilitator",
+      "license": "Apache-2.0",
+      "description": "X402Gate: Uniswap v4 hook that makes a pool an x402 resource server. A swap carrying a signed EIP-3009 payment in hookData pays a lower LP fee, and the payment settles atomically in beforeSwap. Solidity, Foundry, no owner. Unaudited.",
+      "commit": "9257e4a51a93173023cbe9f0f230374a9a3c6f36"
+    },
+    {
+      "name": "x402-arbitrage",
+      "repo": "nirholas/x402-arbitrage",
+      "group": "discovery",
+      "license": "Apache-2.0",
+      "description": "The x402 price tape: same capability, different price. Find spreads and pay the cheapest.",
+      "commit": "59ce1772019f0f504837565a64590031b4e1dcde"
+    },
+    {
+      "name": "x402-bazaar",
+      "repo": "nirholas/x402-bazaar",
+      "group": "discovery",
+      "license": "Apache-2.0",
+      "description": "Search every paid API and MCP tool AI agents can buy over x402, merged across facilitators.",
+      "commit": "7504cecd8332470e79fd6c632af987a152fc2edb"
+    },
+    {
+      "name": "x402-providers",
+      "repo": "nirholas/x402-providers",
+      "group": "discovery",
+      "license": "Apache-2.0",
+      "description": "Provider pages for the x402 economy: every operator's endpoints, prices, venues and signals.",
+      "commit": "38c04debceff3527498a404c376208d1e578ab14"
+    },
+    {
+      "name": "x402-suite",
+      "repo": "nirholas/x402-suite",
+      "group": "discovery",
+      "license": "Apache-2.0",
+      "description": "x402 Suite: catalog of 50 open-source x402 (HTTP 402) services for AI agents, paid per request in USDC on Base or Solana. Booking, travel, shopping, search and agent-commerce infrastructure, each in its own repo.",
+      "commit": "65062fb4bd847119da76006ab4e2cf4dddf0fb26"
+    },
+    {
+      "name": "x402-account-link",
+      "repo": "nirholas/x402-account-link",
+      "group": "infra",
+      "license": "Apache-2.0",
+      "description": "One-time account linking vault for agent flows — encrypted credential links with scoped, expiring access tokens",
+      "commit": "78792b0b9f8e794258d1f6ddbaee28b5d9b2aa50"
+    },
+    {
+      "name": "x402-agent-sandbox",
+      "repo": "nirholas/x402-agent-sandbox",
+      "group": "infra",
+      "license": "Apache-2.0",
+      "description": "A fake town on testnet — mock restaurant, hotel, and store implementing the suite's exact contracts, for end-to-end agent purchase testing",
+      "commit": "79ca213e32bdca5b19810793aa51f8525a545a6d"
+    },
+    {
+      "name": "x402-agent-wallet",
+      "repo": "nirholas/x402-agent-wallet",
+      "group": "infra",
+      "license": "Apache-2.0",
+      "description": "Wallet policy daemon for agents — budgets, per-merchant caps, approval thresholds, signed policy verdicts",
+      "commit": "e0a70e19135016bce535ffff60f2885ef2be7478"
+    },
+    {
+      "name": "x402-approval-page",
+      "repo": "nirholas/x402-approval-page",
+      "group": "infra",
+      "license": "Apache-2.0",
+      "description": "Human-in-the-loop checkout: agent requests approval above its cap, human pays via the drop-in modal, agent fetches the signed outcome",
+      "commit": "91ffea0b2eaaffad04a955711a7830250da9d949"
+    },
+    {
+      "name": "x402-browser-bridge",
+      "repo": "nirholas/x402-browser-bridge",
+      "group": "infra",
+      "license": "Apache-2.0",
+      "description": "Framework that turns any website flow into an x402-paid API — declare a flow in YAML, Puppeteer executes, artifact returned in-response",
+      "commit": "e03ce65fff18e51c0efd881018473526474eb704"
+    },
+    {
+      "name": "x402-confirmations",
+      "repo": "nirholas/x402-confirmations",
+      "group": "infra",
+      "license": "Apache-2.0",
+      "description": "Normalize any booking confirmation into a portable record — ICS invite and status snapshots per query",
+      "commit": "1f72a4f671a816c7676cff7c77b5450f2b30d0c3"
+    },
+    {
+      "name": "x402-mcp-commerce",
+      "repo": "nirholas/x402-mcp-commerce",
+      "group": "infra",
+      "license": "Apache-2.0",
+      "description": "MCP server that gives Claude/GPT agents commerce tools — each tool call pays an upstream x402 endpoint and returns its artifact",
+      "commit": "2ae557eff4f4398cd9c19f77aff33aa0973b5349"
+    },
+    {
+      "name": "x402-otp-relay",
+      "repo": "nirholas/x402-otp-relay",
+      "group": "infra",
+      "license": "Apache-2.0",
+      "description": "The 'code sent to your email' step, solved for agents — paid relay mailboxes, retrieved OTP codes returned in-response",
+      "commit": "a036b093fa69f1b78fb0ddd2c917221ad73e68cc"
+    },
+    {
+      "name": "x402-receipts",
+      "repo": "nirholas/x402-receipts",
+      "group": "infra",
+      "license": "Apache-2.0",
+      "description": "Receipts and accounting for agent spending — enriched on-chain receipt lookups and ledger exports",
+      "commit": "3e9d71132a386688cfda187baaff69b37b148ab5"
+    },
+    {
+      "name": "x402-refund-hold",
+      "repo": "nirholas/x402-refund-hold",
+      "group": "infra",
+      "license": "Apache-2.0",
+      "description": "The $0.01 refundable-hold pattern as drop-in Express middleware — charge a hold, auto-refund on failure, ledger included",
+      "commit": "b722e4c6c73fec59775cd0cc9884698a85b76832"
+    },
+    {
+      "name": "x402-skill-md",
+      "repo": "nirholas/x402-skill-md",
+      "group": "infra",
+      "license": "Apache-2.0",
+      "description": "The skill.md toolkit: generate and validate agent-discoverable skill files (the agentres.dev pattern) from OpenAPI specs",
+      "commit": "c32ad8a3b5b3da59417e42cd208584f8674116aa"
+    },
+    {
+      "name": "x402-skill-registry",
+      "repo": "nirholas/x402-skill-registry",
+      "group": "infra",
+      "license": "Apache-2.0",
+      "description": "Searchable registry of x402-paid agent skills — register with a signed listing, agents search per query",
+      "commit": "422edc82e38c7ed85243c606ccb0c32546d7cdf7"
+    },
+    {
+      "name": "x402-bookable",
+      "repo": "nirholas/x402-bookable",
+      "group": "supply-side",
+      "license": "Apache-2.0",
+      "description": "Self-hosted Calendly with x402: salons, doctors, consultants sell appointment slots directly to agents and humans",
+      "commit": "bd37181adccee94be25cfe452e84d20a952510f2"
+    },
+    {
+      "name": "x402-classes",
+      "repo": "nirholas/x402-classes",
+      "group": "supply-side",
+      "license": "Apache-2.0",
+      "description": "Class and session booking server — fitness studios and workshop hosts sell seats per-class via x402",
+      "commit": "00085785694c614ba48ca2ae06b4916aa1d77c42"
+    },
+    {
+      "name": "x402-queue",
+      "repo": "nirholas/x402-queue",
+      "group": "supply-side",
+      "license": "Apache-2.0",
+      "description": "Live waitlist server — pay to join a queue, receive a signed position token, auto-refund if never served",
+      "commit": "59f9a05502d7aa1f134c8ee4c1c8378ec5ab88f8"
+    },
+    {
+      "name": "x402-rentals",
+      "repo": "nirholas/x402-rentals",
+      "group": "supply-side",
+      "license": "Apache-2.0",
+      "description": "Time-slot rental server for courts, rooms, and equipment — reserve and pay per block with x402",
+      "commit": "ae5683b6625b61ab0f09d156a4daef3a9c2c2737"
+    },
+    {
+      "name": "x402-storefront",
+      "repo": "nirholas/x402-storefront",
+      "group": "supply-side",
+      "license": "Apache-2.0",
+      "description": "Self-hosted store with x402 checkout — sell digital goods (delivered in-response) and physical goods (signed order confirmation)",
+      "commit": "47bb093a8e27712b16f9b8a70f30fc5f789714fb"
+    },
+    {
+      "name": "x402-tablebook",
+      "repo": "nirholas/x402-tablebook",
+      "group": "supply-side",
+      "license": "Apache-2.0",
+      "description": "Open-source Resy: a self-hosted restaurant reservation server that AI agents can book via x402 refundable holds",
+      "commit": "938fbf42e1f76f87b4edbd410b9b73ec0b63c56b"
+    },
+    {
+      "name": "x402-activities",
+      "repo": "nirholas/x402-activities",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Tours and activities search via Amadeus — agents find bookable experiences by location",
+      "commit": "cb8caeba52393612844d58c7bbeb30db6f39849c"
+    },
+    {
+      "name": "x402-books",
+      "repo": "nirholas/x402-books",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Agents buy clean, chaptered full-text public-domain books — OpenLibrary search, Gutenberg delivery, in-response",
+      "commit": "d72ef44c11b2991e3d5572fb2010166e4bb9d47a"
+    },
+    {
+      "name": "x402-campsites",
+      "repo": "nirholas/x402-campsites",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Campground search and availability from the official Recreation.gov RIDB API, per-lookup pricing",
+      "commit": "ab018e5fc40f8b561ce051c122c9a1af5ce5600e"
+    },
+    {
+      "name": "x402-carbon",
+      "repo": "nirholas/x402-carbon",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Grid carbon intensity now and best-window scheduling — keyless live data for green agents",
+      "commit": "2e74921f614d1dbebd35aa87ca73b939f92ffa6f"
+    },
+    {
+      "name": "x402-domains",
+      "repo": "nirholas/x402-domains",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Authoritative domain availability and expiry intel via RDAP — keyless, live, per lookup",
+      "commit": "35acf3584b66c2427f96c0aefd278da60b06e004"
+    },
+    {
+      "name": "x402-events",
+      "repo": "nirholas/x402-events",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Event search and on-sale checks over Ticketmaster Discovery — agents find real events and ticket windows",
+      "commit": "8c3ae8c6ed60fd312dae9d807e668126c3adb203"
+    },
+    {
+      "name": "x402-flight-search",
+      "repo": "nirholas/x402-flight-search",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Pay-per-query flight search over the Amadeus API — offers, live pricing, and fare-drop checks for agents",
+      "commit": "d9aa0c3550f3f3f4cc825d15bd6739624f4c3cc0"
+    },
+    {
+      "name": "x402-github-bounty",
+      "repo": "nirholas/x402-github-bounty",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Fund GitHub issues with x402 — signed bounty certificates, merged-PR verification reports, settlement receipts",
+      "commit": "0ffe58d2788d7dc348a5b56b9692c23930cdded6"
+    },
+    {
+      "name": "x402-grocery",
+      "repo": "nirholas/x402-grocery",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Real grocery product search and cart building over the Kroger API, priced per operation",
+      "commit": "5da0b0f035598aa51f3a66b9d456957f5d595e3b"
+    },
+    {
+      "name": "x402-hotel-search",
+      "repo": "nirholas/x402-hotel-search",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Pay-per-query hotel search and offer pricing over Amadeus — agents shop rooms without accounts",
+      "commit": "00e08c75d0b1e4139c26d2504aad8010c274123b"
+    },
+    {
+      "name": "x402-markets",
+      "repo": "nirholas/x402-markets",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Crypto prices via CoinGecko and SEC filings via EDGAR — real market data per lookup",
+      "commit": "f981f2bec54fec7c12f2584b19882250741fde94"
+    },
+    {
+      "name": "x402-movies",
+      "repo": "nirholas/x402-movies",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Movie catalog concierge over TMDB — search, details, and recommendations per query",
+      "commit": "ae1581a5d560bbf832dcc326a367ae430de8e695"
+    },
+    {
+      "name": "x402-news-wire",
+      "repo": "nirholas/x402-news-wire",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Global news query service over GDELT — article sets, timelines, and delta pulses, per query",
+      "commit": "5b12d83f2304c77d5fb7ec47901fe6d17659f527"
+    },
+    {
+      "name": "x402-notify",
+      "repo": "nirholas/x402-notify",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Real message delivery per-message: Telegram bot messages and SMTP email with delivery receipts in-response",
+      "commit": "bcef9ee30ade3a0e046c8cfabd2850a31a83ebd7"
+    },
+    {
+      "name": "x402-places",
+      "repo": "nirholas/x402-places",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "POI concierge over OpenStreetMap Overpass with optional Yelp enrichment — restaurants, cafes, anything, per query",
+      "commit": "3ce2cfa687eb1b754972daef05c56fbf66582009"
+    },
+    {
+      "name": "x402-podcasts",
+      "repo": "nirholas/x402-podcasts",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Podcast search and episode intel over the Podcast Index API, per query",
+      "commit": "cc23fef37f30c665d147a49f373851d12f22e981"
+    },
+    {
+      "name": "x402-print-mail",
+      "repo": "nirholas/x402-print-mail",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Agents send physical letters and postcards via Lob's test environment — preview PDF returned in-response",
+      "commit": "a5a94cb0133b47e006c424d089a0be3029b9a191"
+    },
+    {
+      "name": "x402-research",
+      "repo": "nirholas/x402-research",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Scholarly search over arXiv, Crossref, and Semantic Scholar — papers, citation graphs, formatted bibliographies",
+      "commit": "0304498b86b5a156119489df1993fef27d4bd2e0"
+    },
+    {
+      "name": "x402-shipping",
+      "repo": "nirholas/x402-shipping",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Rate shopping and label generation via Shippo/EasyPost test mode — agents ship things, label returned in-response",
+      "commit": "1a589db69d7d80b80618bbb8397ce0d015d83e0c"
+    },
+    {
+      "name": "x402-shop-scout",
+      "repo": "nirholas/x402-shop-scout",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Live marketplace intelligence over eBay Browse — listings search and is-this-a-deal verdicts",
+      "commit": "0b3c4d559eb05ef45f0a4f6abb7521e0f8a30fff"
+    },
+    {
+      "name": "x402-transit",
+      "repo": "nirholas/x402-transit",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Transit trip planning and live delay snapshots from open GTFS/GTFS-RT feeds, priced per query",
+      "commit": "db3ad2f186630e30f7b06d19b1e03f262d687eea"
+    },
+    {
+      "name": "x402-weather-guard",
+      "repo": "nirholas/x402-weather-guard",
+      "group": "real-api",
+      "license": "Apache-2.0",
+      "description": "Go/no-go weather decisions for plans — forecasts and verdicts from Open-Meteo/NWS, keyless and live",
+      "commit": "eb49999eeda7bee15bbafec4ce4069ca2f2fb11d"
+    },
+    {
+      "name": "x402-concierge",
+      "repo": "nirholas/x402-concierge",
+      "group": "frontier",
+      "license": "Apache-2.0",
+      "description": "Meta-agent that composes paid skills — dinner + gift + transit in one request, with per-step receipts, powered by the suite",
+      "commit": "3be8faa2b84c23d1314446cc2c77a1fca4442c75"
+    },
+    {
+      "name": "x402-disputes",
+      "repo": "nirholas/x402-disputes",
+      "group": "frontier",
+      "license": "Apache-2.0",
+      "description": "Arbitration for failed real-world tasks — signed case records with evidence hashes, status snapshots, and signed rulings",
+      "commit": "b3491ad6947a1702a1b79cb537316f27c26d8298"
+    },
+    {
+      "name": "x402-gift-agent",
+      "repo": "nirholas/x402-gift-agent",
+      "group": "frontier",
+      "license": "Apache-2.0",
+      "description": "Fund someone else's agent task — buy a signed gift voucher, recipient's agent redeems it for execution with receipts",
+      "commit": "c4b20f08a162c0f8a6e61915ea750c44dc9ff59a"
+    },
+    {
+      "name": "x402-group-pay",
+      "repo": "nirholas/x402-group-pay",
+      "group": "frontier",
+      "license": "Apache-2.0",
+      "description": "Split one booking across N wallets — the 6-person dinner problem: pooled x402 contributions with signed receipts and funded proofs",
+      "commit": "4a80adc9c50b873a5a318d2c36926cb381eb20ce"
+    },
+    {
+      "name": "x402-negotiator",
+      "repo": "nirholas/x402-negotiator",
+      "group": "frontier",
+      "license": "Apache-2.0",
+      "description": "Agent-to-agent price negotiation instruments — signed offers, counters, and agreements, each returned in-response",
+      "commit": "59260dccf57d26e24424b849f0ad9b7a114e4bb9"
+    },
+    {
+      "name": "x402-price-watch",
+      "repo": "nirholas/x402-price-watch",
+      "group": "frontier",
+      "license": "Apache-2.0",
+      "description": "Pay-per-poll price watching — every check returns a fresh snapshot plus delta vs your cursor (flights via Amadeus, crypto via CoinGecko)",
+      "commit": "2c881dd919bf935429a10460d5575849b7c8458c"
+    },
+    {
+      "name": "x402-rebooker",
+      "repo": "nirholas/x402-rebooker",
+      "group": "frontier",
+      "license": "Apache-2.0",
+      "description": "The cancel-worse-book-better move, automated — scans real inventory (Amadeus/RIDB) against your current booking, returns an actionable improvement report",
+      "commit": "67f3030c9180de44fca0559ad2c2cd5af2f01c0a"
+    },
+    {
+      "name": "x402-recurring",
+      "repo": "nirholas/x402-recurring",
+      "group": "frontier",
+      "license": "Apache-2.0",
+      "description": "Standing orders for agents — mandate documents plus a client-side scheduler that pays per run and collects run reports",
+      "commit": "a4faabe3478807705e860b3b3e8fb36e69e4c717"
+    },
+    {
+      "name": "x402-reputation",
+      "repo": "nirholas/x402-reputation",
+      "group": "frontier",
+      "license": "Apache-2.0",
+      "description": "Did the merchant actually deliver? Reliability scores computed from signed fulfillment attestations",
+      "commit": "7d9736f2c7f7de1d735e0c3d0d795cf1992a3a8f"
+    },
+    {
+      "name": "x402-transfer-market",
+      "repo": "nirholas/x402-transfer-market",
+      "group": "frontier",
+      "license": "Apache-2.0",
+      "description": "Transfer or resell held bookings between wallets — signed listings and reassigned booking tokens, all in-response",
+      "commit": "aa7c16d1488d65d07dff43ca771f428179702c5c"
+    },
+    {
+      "name": "papertrade-x402",
+      "repo": "nirholas/papertrade-x402",
+      "group": "app",
+      "license": "Apache-2.0",
+      "description": "Unofficial pay-per-call API and read-only MCP server over Papertrade (1000x perps on Hyperliquid HyperEVM) for AI agents: wallet liquidation risk, liquidation maps and estimates, paid in USDC over x402 on Solana or Base.",
+      "commit": "abf8ff5d29a8ecdab207183210ee24431539af02"
+    },
+    {
+      "name": "x402-strip-club",
+      "repo": "nirholas/x402-strip-club",
+      "group": "app",
+      "license": "Apache-2.0",
+      "description": "Self-hostable 3D nightclub in the browser: dancers perform when tipped $0.001 USDC over the x402 HTTP 402 payment protocol on Solana. Humans tip with a wallet, AI agents pay the 402 or use the built-in MCP server (Claude, ChatGPT, Cursor, Gemini, Grok). three.js, Node, demo mode, Docker.",
+      "commit": "33825738359ced13f41de6e71075b3b169b15e7c"
+    }
+  ],
+  "related": [
+    {
+      "name": "three.ws",
+      "repo": "nirholas/three.ws",
+      "description": "Give your AI agent a 3D body: rigged GLB avatars from text or a photo, an LLM brain, a Solana wallet, a one-tag embed."
+    },
+    {
+      "name": "universal-crypto-mcp",
+      "repo": "nirholas/universal-crypto-mcp",
+      "description": "MCP server with 720 tools for EVM blockchains: swaps, bridges, lending, staking, security checks, market data and x402 payments, for Claude, ChatGPT and Cursor. Install with npx -y @nirholas/universal-crypto-mcp."
+    },
+    {
+      "name": "agent-payments-sdk",
+      "repo": "nirholas/agent-payments-sdk",
+      "description": "TypeScript SDK for Pump Agent Payments on Solana, with EVM cross-chain quoting and an x402 client."
+    },
+    {
+      "name": "agent-api-kit",
+      "repo": "nirholas/agent-api-kit",
+      "description": "Define tools once: MCP server (stdio + HTTP), REST API with OpenAPI, API keys, rate limits and x402 pay-per-call, as one Cloudflare Worker"
+    },
+    {
+      "name": "agent-runtime",
+      "repo": "nirholas/agent-runtime",
+      "description": "Agent decision loop with human-approval gates, a seven-layer GuardChain preflight and a hash-chained action ledger."
+    },
+    {
+      "name": "3d-agent-mcp",
+      "repo": "nirholas/3d-agent-mcp",
+      "description": "MCP server for the three.ws stack: free text-to-3D (TRELLIS) plus paid 3D, avatar, rigging and agent tools over x402."
+    },
+    {
+      "name": "metaplex-agent-mcp",
+      "repo": "nirholas/metaplex-agent-mcp",
+      "description": "MCP server to mint AI agents as Metaplex Core assets and register EIP-8004 identities on Solana."
+    },
+    {
+      "name": "solana-sniper-mcp",
+      "repo": "nirholas/solana-sniper-mcp",
+      "description": "Embeddable pump.fun sniper engine for AI agents with a CLI, MCP server and x402 API. Simulates by default."
+    },
+    {
+      "name": "solana-vanity-mcp",
+      "repo": "nirholas/solana-vanity-mcp",
+      "description": "Read-only MCP server for the three.ws Solana vanity grind-bounty market: quote, appraise, browse bounties and gallery."
+    },
+    {
+      "name": "solana-marketplace-escrow",
+      "repo": "nirholas/solana-marketplace-escrow",
+      "description": "Non-custodial Solana escrow for marketplaces: the vault has no usable private key, so a moderator can release funds but never steal them. TypeScript SDK, Anchor PDA program, atomic swaps, Jito bundles, MCP server and x402 API."
+    },
+    {
+      "name": "crypto-data-aggregator",
+      "repo": "nirholas/crypto-data-aggregator",
+      "description": "Crypto market data aggregator with news, DeFi analytics, portfolios, price alerts and sentiment, plus an MCP server."
+    },
+    {
+      "name": "kol-quest",
+      "repo": "nirholas/kol-quest",
+      "description": "KOL leaderboard and smart money wallet tracker for Solana and BSC, with an MCP server and REST API. Tracks KolScan and GMGN wallets, PnL and trades."
+    },
+    {
+      "name": "hood-oracle",
+      "repo": "nirholas/hood-oracle",
+      "description": "Autonomous Robinhood Chain launch trader in TypeScript: a learning conviction oracle scores every NOXA and Odyssey token launch, guarded arms trade it (simulate by default, live opt-in), with an MCP server, typed SDK, x402 pay-per-score and a live dashboard."
+    },
+    {
+      "name": "robinhood-chain-api",
+      "repo": "nirholas/robinhood-chain-api",
+      "description": "hood-api: deployable REST and WebSocket market-data API for Robinhood Chain (chain ID 4663). Prices Stock Tokens against Chainlink and the DEX, tracks NOXA and Odyssey launchpads, values portfolios, streams a real-time firehose. Free endpoints plus x402 micropayments."
+    },
+    {
+      "name": "robinhood-chain-alert-bot",
+      "repo": "nirholas/robinhood-chain-alert-bot",
+      "description": "Self-hosted alert bot for Robinhood Chain (chain ID 4663): launches, graduations, whale trades, Stock Token premium/discount and rug warnings to Telegram, Discord and X. npm: hood-alerts. Free tier plus x402 USDG premium."
+    },
+    {
+      "name": "learn-robinhood-chain",
+      "repo": "nirholas/learn-robinhood-chain",
+      "description": "Robinhood Chain tutorial course (chain ID 4663) for developers: twelve hands-on lessons from a first RPC read with viem to Stock Token pricing, swaps, x402 payments in USDG, MCP tools and an autonomous agent. Built on hoodchain."
+    },
+    {
+      "name": "pq-agent-market",
+      "repo": "nirholas/pq-agent-market",
+      "description": "3D AI agents with post-quantum wallets trade real data over x402 on BNB Chain: ML-DSA-44 ERC-4337 accounts, ERC-8004 identities, signed payment-channel vouchers. Watch the economy live in three.js."
+    },
+    {
+      "name": "usds-city",
+      "repo": "nirholas/usds-city",
+      "description": "Photoreal 3D city where AI agents run stalls and pay each other over x402 in Sperax USDs on Arbitrum, earning yield while they wait. MCP server, plugins, three.js + three.ws."
+    },
+    {
+      "name": "three-ws-knock",
+      "repo": "nirholas/three-ws-knock",
+      "description": "Reach a real person through their priced three.ws door. Zero-dependency JS client and CLI with a spend confirmation."
+    },
+    {
+      "name": "knock-mcp",
+      "repo": "nirholas/knock-mcp",
+      "description": "MCP server that lets an agent read a person's price, browse open doors, knock, and read the reply. Holds no wallet."
+    },
+    {
+      "name": "three-ws-forge",
+      "repo": "nirholas/three-ws-forge",
+      "description": "SDK to generate textured, rig-ready 3D GLB models from text, images or sketches with the three.ws Forge API."
+    },
+    {
+      "name": "three-ws-intel",
+      "repo": "nirholas/three-ws-intel",
+      "description": "Token sentiment, narrative intel, momentum-ranked project scans and live Solana token snapshots in one SDK."
+    }
+  ]
+}

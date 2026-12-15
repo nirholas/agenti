@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>x402-notify: pay-per-message Telegram and email delivery with receipts over x402</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="favicon.svg">
+<link rel="canonical" href="https://nirholas.github.io/x402-notify/">
+<meta name="description" content="x402-notify is a TypeScript Express service that sends a Telegram bot message or an SMTP email per request and returns the delivery receipt, charging $0.002 per message in USDC over x402 on Base or Solana.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="x402-notify">
+<meta property="og:title" content="x402-notify: pay-per-message Telegram and email delivery with receipts over x402">
+<meta property="og:description" content="x402-notify is a TypeScript Express service that sends a Telegram bot message or an SMTP email per request and returns the delivery receipt, charging $0.002 per message in USDC over x402 on Base or Solana.">
+<meta property="og:url" content="https://nirholas.github.io/x402-notify/">
+<meta property="og:image" content="https://nirholas.github.io/x402-notify/og.svg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="x402-notify: pay-per-message Telegram and email delivery with receipts over x402">
+<meta name="twitter:description" content="x402-notify is a TypeScript Express service that sends a Telegram bot message or an SMTP email per request and returns the delivery receipt, charging $0.002 per message in USDC over x402 on Base or Solana.">
+<meta name="twitter:image" content="https://nirholas.github.io/x402-notify/og.svg">
+<link rel="alternate" type="text/plain" href="llms.txt" title="For language models">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"x402-notify","description":"x402-notify is a TypeScript Express service that sends a Telegram bot message or an SMTP email per request and returns the delivery receipt, charging $0.002 per message in USDC over x402 on Base or Solana.","url":"https://nirholas.github.io/x402-notify/","codeRepository":"https://github.com/nirholas/x402-notify","programmingLanguage":"TypeScript","runtimePlatform":"Node.js","license":"https://www.apache.org/licenses/LICENSE-2.0","author":{"@type":"Person","name":"nirholas","url":"https://github.com/nirholas"},"keywords":"x402, HTTP 402, Telegram bot, SMTP email, delivery receipt, notifications API, USDC micropayments, Base, Solana, AI agents, Express, TypeScript"}</script>
+<style>
+  :root {
+    --accent: #0052ff;
+    --bg: #ffffff; --fg: #0b1220; --muted: #5b6472;
+    --card: #f5f7fa; --border: #e3e7ee;
+    --code-bg: #0e1420; --code-fg: #d6e2f0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1017; --fg: #e8edf4; --muted: #939daa;
+      --card: #131a24; --border: #232d3b;
+      --code-bg: #060b12; --code-fg: #cfdcec;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg); line-height: 1.6;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; }
+  header.hero { padding: 72px 0 40px; text-align: center; }
+  .badge {
+    display: inline-block; font-size: 13px; font-weight: 600; letter-spacing: .04em;
+    color: var(--accent); border: 1px solid var(--accent); border-radius: 999px;
+    padding: 3px 12px; margin-bottom: 18px;
+  }
+  h1 { font-size: clamp(2rem, 6vw, 3rem); margin: 0 0 12px; letter-spacing: -0.02em; }
+  .tagline { font-size: 1.15rem; color: var(--muted); max-width: 640px; margin: 0 auto 28px; }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-block; padding: 10px 22px; border-radius: 8px; font-weight: 600; border: 1px solid var(--accent); }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.primary:hover { text-decoration: none; filter: brightness(1.1); }
+  .btn.ghost { color: var(--accent); }
+  section { padding: 36px 0; border-top: 1px solid var(--border); }
+  h2 { font-size: 1.5rem; margin: 0 0 18px; }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  pre { background: var(--code-bg); color: var(--code-fg); padding: 16px 18px; border-radius: 10px; overflow-x: auto; font-size: 14px; line-height: 1.55; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  p code, li code, td code { background: var(--card); padding: 1px 6px; border-radius: 5px; font-size: .92em; }
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; }
+  .price { color: var(--accent); font-weight: 700; white-space: nowrap; }
+  .flow { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; justify-content: center; }
+  .flow .step { flex: 1 1 150px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; min-width: 140px; }
+  .flow .step b { display: block; color: var(--accent); font-size: 1.05rem; margin-bottom: 4px; }
+  .flow .step span { font-size: .88rem; color: var(--muted); }
+  .flow .arrow { align-self: center; color: var(--muted); font-size: 1.3rem; }
+  .rails { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .rail { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  .rail h3 { margin: 0 0 6px; color: var(--accent); }
+  .rail .addr { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; word-break: break-all; color: var(--muted); }
+  .links { display: flex; flex-wrap: wrap; gap: 10px 22px; }
+  footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; text-align: center; border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <div class="badge">x402 · USDC on Base + Solana</div>
+  <h1>x402-notify</h1>
+  <p class="tagline">One message, one payment, one receipt — Telegram and SMTP email delivered per-message with the proof of delivery in the response.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/nirholas/x402-notify">GitHub</a>
+    <a class="btn ghost" href="tutorial.md">Tutorial</a>
+    <a class="btn ghost" href="api.md">API reference</a>
+    <a class="btn ghost" href="agents.md">For agents</a>
+  </div>
+  <pre style="text-align:left; margin-top:28px;"><code>git clone https://github.com/nirholas/x402-notify
+cd x402-notify &amp;&amp; npm install
+npm run dev   <span style="color:#7d8a9c"># http://localhost:4025</span></code></pre>
+</header>
+
+<section>
+  <h2>Pricing</h2>
+  <div class="tablewrap">
+    <table>
+      <tr><th>Route</th><th>Price</th><th>What you get back</th></tr>
+      <tr><td><code>POST /telegram</code></td><td class="price">$0.002</td><td>`{messageId, chat, deliveredAt}` — the message id and the chat Telegram resolved, usable later to reply to or edit the message</td></tr>
+      <tr><td><code>POST /email</code></td><td class="price">$0.002</td><td>the SMTP acceptance receipt — raw `250 …` response, reply code, Message-ID, host — plus accepted/rejected recipients and the envelope as sent</td></tr>
+      <tr><td><code>GET /health</code></td><td>free</td><td>Liveness, data source, configured rails</td></tr>
+      <tr><td><code>GET /.well-known/x402</code></td><td>free</td><td>Machine-readable discovery manifest</td></tr>
+    </table>
+  </div>
+  <p>Every paid route returns the purchased artifact <strong>in the 200 body</strong> — nothing is deferred to a webhook or a second fetch.</p>
+</section>
+
+<section>
+  <h2>How a paid call works</h2>
+  <div class="flow">
+    <div class="step"><b>1 · Request</b><span>Agent calls <code>POST /telegram</code></span></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>2 · 402</b><span>Server quotes the price on <em>both</em> rails</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>3 · Pay</b><span>Client signs on its rail, retries with <code>X-PAYMENT</code></span></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>4 · 200</b><span>Artifact in the body + settlement receipt header</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>Two rails, one challenge</h2>
+  <p>Pay in USDC on Base or Solana — your client picks. The 402 body always lists both.</p>
+  <div class="rails">
+    <div class="rail">
+      <h3>EVM · Base</h3>
+      <p>USDC on <code>base-sepolia</code> (or <code>base</code>). The wallet signs an EIP-3009 authorization locally — no server round-trip.</p>
+      <div class="addr">0x40252CFDF8B20Ed757D61ff157719F33Ec332402</div>
+    </div>
+    <div class="rail">
+      <h3>Solana</h3>
+      <p>USDC SPL transfer on <code>solana</code>. A facilitator sponsor pays the SOL network fee, so buyers need only USDC. Helpers at <code>/api/x402-checkout</code> build and wrap the transaction.</p>
+      <div class="addr">WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Quickstart for agents</h2>
+  <pre><code>import { privateKeyToAccount } from "viem/accounts";
+import { wrapFetchWithPayment } from "x402-fetch";
+
+const payFetch = wrapFetchWithPayment(fetch, privateKeyToAccount(process.env.PRIVATE_KEY));
+
+// Ping a chat — $0.002
+const tg = await (await payFetch("http://localhost:4025/telegram", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ chatId: "123456789", text: "Deploy finished." }),
+})).json();
+
+// Or email, with the SMTP acceptance receipt — $0.002
+const mail = await (await payFetch("http://localhost:4025/email", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ to: "dana@example.com", subject: "Deploy finished", text: "All green." }),
+})).json();
+
+console.log(mail.receipt.smtpResponse);   // "250 2.0.0 OK 1738012345 ..."</code></pre>
+  <p>Telegram delivers for real when `TELEGRAM_BOT_TOKEN` is set (a free token from @BotFather). Email relays for real when `SMTP_HOST` is set (any server: Gmail app password, Postmark, SES, Mailtrap, a local relay). Each channel is independent — you can run one live and one dry. Unconfigured channels return `"source": "fixture"`, `"delivered": false` and a `dryRunReason` explaining exactly what was skipped. **Nothing ever reports a delivery that didn't happen.**</p>
+</section>
+
+<section>
+  <h2>Links</h2>
+  <div class="links">
+    <a href="https://github.com/nirholas/x402-notify">GitHub repo</a>
+    <a href="tutorial.md">Tutorial</a>
+    <a href="api.md">API reference</a>
+    <a href="agents.md">For AI agents</a>
+    <a href="https://github.com/nirholas/x402-notify/blob/main/skill.md">skill.md</a>
+    <a href="https://github.com/nirholas/x402-notify/blob/main/public/.well-known/x402">.well-known/x402 manifest</a>
+    <a href="https://github.com/nirholas/x402-notify/blob/main/openapi.json">openapi.json</a>
+    <a href="https://x402.org">x402 protocol</a>
+    <a href="https://github.com/nirholas/x402-suite">x402 Suite</a>
+  </div>
+</section>
+
+<footer>
+  Part of the <a href="https://github.com/nirholas/x402-suite">x402 Suite</a> · Apache-2.0 · <a href="mailto:nichxbt@gmail.com">nichxbt@gmail.com</a>
+</footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,220 @@
+# x402 Arbitrage
+
+> The x402 price tape: same capability, different price. Find spreads and pay the cheapest. Open source (Apache-2.0), free MCP server, REST API and website. Part of the three.ws x402 market.
+
+Arbitrage is the price tape for paid agent APIs. Listings across every x402 facilitator are clustered by capability and intent, the spread is computed, and a clear verdict comes back: pay cheapest, avoid the rest. Agents stop overpaying, and builders see where the market is mispriced.
+
+The same capability can cost 1 cent from one provider and 15 cents from another: 15 times the price for the same job. That is a market with the lights off. Making prices visible is the first step to fixing it. This repo is the comparison layer for x402.
+
+## Use it
+
+- MCP (stdio, any client): `npx -y @nirholas/x402-arbitrage`
+- Claude Code: `claude mcp add x402-arbitrage -- npx -y @nirholas/x402-arbitrage`
+- Remote MCP (Streamable HTTP), hosted, free, rate-limited per IP: `https://x402-arbitrage.nirholas-api.workers.dev/mcp` (or `<origin>/mcp` on any deployment)
+- Hosted site and API: https://x402-arbitrage.nirholas-api.workers.dev (OpenAPI: https://x402-arbitrage.nirholas-api.workers.dev/openapi.json)
+- REST: `GET /api/bazaar/list|search|providers|arbitrage|context|stats`, `GET /api/catalog.json`
+- Tool API: `POST /v1/tools/<name>` (GET for read-only tools); OpenAPI 3.1 at `/openapi.json`
+- Live site: https://three.ws/arbitrage
+- Source: https://github.com/nirholas/x402-arbitrage
+- npm: https://www.npmjs.com/package/@nirholas/x402-arbitrage
+
+## Tools
+
+- `find_arbitrage`: Live price spreads across the x402 market: listings clustered by capability (same MCP tool, same service, same endpoint), with the cheapest and priciest provider, spread % and absolute spread, and a pay-cheapest verdict. Covers cross-provider spreads and cross-venue spreads (one resource quoted at different prices by different facilitators). Filter by minimum spread, provider count, type or text.
+- `cheapest_for`: Describe a capability in words and get every matching x402 listing ranked by USD price, the cheapest price, the median, and how much the cheapest saves against the median. The fastest way for an agent to stop overpaying for a paid API call.
+- `price_check`: Check one x402 listing's price against every comparable listing: percentile, peer min/median/max, and cheaper alternatives with the % you would save. Use it before routing paid calls to an endpoint, or to audit what an agent is already paying.
+- `get_service`: Full detail for one x402 listing by resource URL (plus tool_name for MCP listings): every payment option (network, asset, atomic amount, payTo recipient, timeout), the facilitators that list it and the price each quotes, and its input/output schema when published. Call this before paying so the amount, recipient and input shape are confirmed.
+- `catalog_status`: How big and how fresh the merged x402 catalog is: listings and providers, counts per type, network and facilitator, the top category tags, when the snapshot was taken, and any facilitator that failed. Use it to judge coverage before trusting an empty search.
+
+## Facts an agent should know
+
+- The catalog merges every configured x402 facilitator (default: PayAI, Coinbase CDP). HTTP listings dedupe by resource URL, MCP listings by (resource, tool). Each facilitator's price quote is kept (`listedBy`).
+- Prices: `usdPriceAtomic` is 6-decimal USD from known stablecoins (USDC, USDT on Base, Solana, Ethereum, Arbitrum, Optimism, Polygon, Avalanche, BNB Chain, World Chain, X Layer, Sei, Monad, Algorand). 10000 = $0.01. Other assets are shown in atomic units and excluded from USD comparisons.
+- Every tool is read-only. To buy: `get_service` → call the resource → sign its 402 challenge with an x402 client → retry with `X-PAYMENT` (v1) or `PAYMENT-SIGNATURE` (v2).
+- Hosted deployments: free tier per IP. Calls past it get HTTP 402 with x402 terms ($0.01 USDC on Base/Solana) only when the operator configured a payout wallet; otherwise HTTP 429. An API key raises the limit. The hosted endpoint above charges nothing.
+
+## Family
+
+- [x402 Bazaar](https://github.com/nirholas/x402-bazaar) (live: https://three.ws/bazaar)
+- [x402 Providers](https://github.com/nirholas/x402-providers) (live: https://three.ws/providers)
+- [x402 Arbitrage](https://github.com/nirholas/x402-arbitrage) (live: https://three.ws/arbitrage) (this repo)
+
+## Optional
+
+- [AGENTS.md](https://github.com/nirholas/x402-arbitrage/blob/main/AGENTS.md): code layout and conventions
+- [Full tool schemas](/llms-full.txt)
+
+## Tool schemas
+
+### find_arbitrage
+
+Live price spreads across the x402 market: listings clustered by capability (same MCP tool, same service, same endpoint), with the cheapest and priciest provider, spread % and absolute spread, and a pay-cheapest verdict. Covers cross-provider spreads and cross-venue spreads (one resource quoted at different prices by different facilitators). Filter by minimum spread, provider count, type or text.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "query": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Optional: only capabilities matching this text."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "http",
+        "mcp",
+        "all"
+      ],
+      "default": "all",
+      "description": "\"http\" for paid HTTP APIs, \"mcp\" for paid MCP tools, \"all\" for both."
+    },
+    "min_spread_pct": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000000,
+      "default": 0,
+      "description": "Drop opportunities whose spread is below this percent."
+    },
+    "min_providers": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 10,
+      "default": 2,
+      "description": "Require at least this many distinct provider hosts (2 also admits cross-venue spreads)."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "default": 20,
+      "description": "How many rows to return (1-200)."
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}
+```
+
+### cheapest_for
+
+Describe a capability in words and get every matching x402 listing ranked by USD price, the cheapest price, the median, and how much the cheapest saves against the median. The fastest way for an agent to stop overpaying for a paid API call.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "query": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "What you need in plain words, e.g. \"weather forecast\", \"image upscale\", \"token price\", \"web search\"."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "http",
+        "mcp",
+        "all"
+      ],
+      "default": "all",
+      "description": "\"http\" for paid HTTP APIs, \"mcp\" for paid MCP tools, \"all\" for both."
+    },
+    "network": {
+      "type": "string",
+      "maxLength": 120,
+      "description": "CAIP-2 network or alias; `*` wildcard and comma lists allowed. e.g. \"base\", \"eip155:8453\", \"solana\", \"eip155:*\"."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "default": 10,
+      "description": "How many rows to return (1-100)."
+    }
+  },
+  "required": [
+    "query"
+  ],
+  "additionalProperties": false
+}
+```
+
+### price_check
+
+Check one x402 listing's price against every comparable listing: percentile, peer min/median/max, and cheaper alternatives with the % you would save. Use it before routing paid calls to an endpoint, or to audit what an agent is already paying.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "resource_url": {
+      "type": "string",
+      "format": "uri",
+      "maxLength": 2048,
+      "description": "The listing's resource URL, exactly as returned by search or list tools."
+    },
+    "tool_name": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "For MCP listings: the tool name on that resource."
+    },
+    "alternatives": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 20,
+      "default": 5,
+      "description": "How many cheaper alternatives to list."
+    }
+  },
+  "required": [
+    "resource_url"
+  ],
+  "additionalProperties": false
+}
+```
+
+### get_service
+
+Full detail for one x402 listing by resource URL (plus tool_name for MCP listings): every payment option (network, asset, atomic amount, payTo recipient, timeout), the facilitators that list it and the price each quotes, and its input/output schema when published. Call this before paying so the amount, recipient and input shape are confirmed.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "resource_url": {
+      "type": "string",
+      "format": "uri",
+      "maxLength": 2048,
+      "description": "The listing's resource URL, exactly as returned by search or list tools."
+    },
+    "tool_name": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "For MCP listings: the tool name on that resource."
+    }
+  },
+  "required": [
+    "resource_url"
+  ],
+  "additionalProperties": false
+}
+```
+
+### catalog_status
+
+How big and how fresh the merged x402 catalog is: listings and providers, counts per type, network and facilitator, the top category tags, when the snapshot was taken, and any facilitator that failed. Use it to judge coverage before trusting an empty search.
+
+```json
+{
+  "type": "object",
+  "properties": {},
+  "required": [],
+  "additionalProperties": false
+}
+```
+
+## Snapshot format (x402-catalog/1)
+
+`GET /api/catalog.json` returns `{ schema, generatedAt, facilitators, sources[], errors[], count, items[] }`. Each item: `type, resource, toolName, uniqueKey, host, serviceName, description, iconUrl, tags, method, accepts[], usdPriceAtomic, minPriceLabel, networks, families, extensions, input, output, lastUpdated, facilitator, listedBy[]`.

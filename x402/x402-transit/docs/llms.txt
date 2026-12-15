@@ -1,0 +1,20 @@
+# x402-transit
+
+> x402-transit is a TypeScript Express service that plans transit trips and reports live delays from a public GTFS and GTFS-Realtime feed (the MBTA by default), and charges $0.002 per trip plan and $0.001 per delay snapshot in USDC over x402 on Base or Solana.
+
+The feed is public and keyless and called live on every paid request; there is no fixture mode, a down feed is a 502. Plans cover direct rides and one interchange. Malformed or unresolvable requests are rejected before the payment settles. Self-hosted reference service. Apache-2.0.
+
+## Docs
+
+- [Site](https://nirholas.github.io/x402-transit/): overview, pricing and quick start
+- [Tutorial](https://nirholas.github.io/x402-transit/tutorial.md): Tutorial: from clone to your first paid transit query
+- [API reference](https://nirholas.github.io/x402-transit/api.md): API reference
+- [For agents](https://nirholas.github.io/x402-transit/agents.md): For AI agents
+- [skill.md](https://github.com/nirholas/x402-transit/blob/main/skill.md): agent-facing endpoints, prices and schemas
+- [openapi.json](https://github.com/nirholas/x402-transit/blob/main/openapi.json): OpenAPI 3.1 including the 402 responses
+
+## Source
+
+- [Repository](https://github.com/nirholas/x402-transit)
+- [README](https://github.com/nirholas/x402-transit#readme)
+- [x402 Suite](https://github.com/nirholas/x402-suite): the catalog this service belongs to

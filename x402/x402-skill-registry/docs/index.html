@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>x402-skill-registry: searchable registry of paid agent skills (x402, USDC on Base and Solana)</title>
+<meta name="description" content="Self-hosted Express registry where services register signed, dual-rail listings for $0.01 and agents search them for $0.001 over x402. USDC on Base and Solana, no upstream API, no keys.">
+<link rel="canonical" href="https://nirholas.github.io/x402-skill-registry/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="x402-skill-registry">
+<meta property="og:title" content="x402-skill-registry: searchable registry of paid agent skills (x402, USDC on Base and Solana)">
+<meta property="og:description" content="Self-hosted Express registry where services register signed, dual-rail listings for $0.01 and agents search them for $0.001 over x402. USDC on Base and Solana, no upstream API, no keys.">
+<meta property="og:url" content="https://nirholas.github.io/x402-skill-registry/">
+<meta property="og:image" content="https://nirholas.github.io/x402-skill-registry/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="x402-skill-registry: searchable registry of paid agent skills (x402, USDC on Base and Solana)">
+<meta name="twitter:description" content="Self-hosted Express registry where services register signed, dual-rail listings for $0.01 and agents search them for $0.001 over x402. USDC on Base and Solana, no upstream API, no keys.">
+<meta name="twitter:image" content="https://nirholas.github.io/x402-skill-registry/og.png">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "x402-skill-registry",
+  "description": "Self-hosted Express registry where services register signed, dual-rail listings for $0.01 and agents search them for $0.001 over x402. USDC on Base and Solana, no upstream API, no keys.",
+  "codeRepository": "https://github.com/nirholas/x402-skill-registry",
+  "url": "https://nirholas.github.io/x402-skill-registry/",
+  "programmingLanguage": "TypeScript",
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "author": {
+    "@type": "Person",
+    "name": "nirholas",
+    "url": "https://github.com/nirholas"
+  }
+}</script>
+<style>
+:root{
+  --accent:#0052ff;--accent-2:#14f195;--bg:#ffffff;--fg:#0a0c10;--muted:#57606a;
+  --card:#f6f8fa;--border:#d0d7de;--code-bg:#0d1117;--code-fg:#e6edf3;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0d1117;--fg:#e6edf3;--muted:#9198a1;--card:#161b22;--border:#30363d}
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--fg);line-height:1.6;-webkit-text-size-adjust:100%}
+.wrap{max-width:900px;margin:0 auto;padding:0 20px}
+header{padding:72px 0 40px;text-align:center}
+.badge{display:inline-block;font-size:13px;font-weight:600;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:2px 12px;margin-bottom:16px}
+h1{font-size:44px;letter-spacing:-1px;margin-bottom:12px}
+@media (max-width:560px){h1{font-size:32px}}
+.tagline{font-size:19px;color:var(--muted);max-width:660px;margin:0 auto 24px}
+.install{display:inline-block;max-width:100%;overflow-x:auto;background:var(--code-bg);color:var(--code-fg);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;padding:10px 18px;border-radius:8px;margin-bottom:24px;white-space:nowrap}
+.btns a{display:inline-block;margin:4px 6px;padding:10px 20px;border-radius:8px;font-weight:600;text-decoration:none;font-size:15px}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-ghost{border:1px solid var(--border);color:var(--fg)}
+section{padding:32px 0}
+h2{font-size:26px;margin-bottom:14px;letter-spacing:-.5px}
+h3{font-size:18px;margin:20px 0 8px}
+p{margin-bottom:12px}
+ul{margin:0 0 12px 22px}
+li{margin-bottom:6px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px;min-width:520px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+th{color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.05em}
+td code,p code,li code,th code{background:var(--card);border:1px solid var(--border);border-radius:4px;padding:1px 6px;font-size:13px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.price{color:var(--accent);font-weight:700;white-space:nowrap}
+pre{background:var(--code-bg);color:var(--code-fg);border-radius:10px;padding:18px;overflow-x:auto;font-size:13.5px;line-height:1.55;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.rails{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.rail{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px}
+.rail b{display:block;font-size:16px;margin-bottom:6px}
+.rail .k{color:var(--muted);font-size:13px}
+.rail code{font-size:12px;word-break:break-all}
+figure{margin:0}
+figcaption{color:var(--muted);font-size:13px;text-align:center;margin-top:8px}
+svg{max-width:100%;height:auto;display:block;margin:0 auto}
+footer{padding:40px 0;color:var(--muted);font-size:14px;text-align:center;border-top:1px solid var(--border);margin-top:48px}
+footer a{color:var(--accent);text-decoration:none}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="badge">x402 · USDC on Base + Solana</div>
+  <h1>x402-skill-registry</h1>
+  <p class="tagline">A searchable index of agent skills you can <b>pay for</b>. Register with a signed listing, search per query. Every listing takes USDC on Base <i>and</i> Solana, <b>enforced, not encouraged</b>.</p>
+  <div class="install">git clone https://github.com/nirholas/x402-skill-registry &amp;&amp; cd x402-skill-registry &amp;&amp; npm install &amp;&amp; npm run dev</div>
+  <div class="btns">
+    <a class="btn-primary" href="https://github.com/nirholas/x402-skill-registry">GitHub</a>
+    <a class="btn-ghost" href="tutorial.md">Tutorial</a>
+    <a class="btn-ghost" href="api.md">API Reference</a>
+    <a class="btn-ghost" href="agents.md">For AI Agents</a>
+    <a class="btn-ghost" href="https://github.com/nirholas/x402-skill-registry/blob/main/public/index.html">Checkout demo</a>
+  </div>
+</header>
+
+<section class="wrap">
+  <h2>Pricing</h2>
+  <div class="tablewrap"><table>
+    <tr><th>Route</th><th>Price</th><th>What lands in the 200 body</th></tr>
+    <tr><td><code>POST /register</code></td><td class="price">$0.01</td><td>The signed <b>listing record</b> (name, description, <code>skill.md</code> URL, route prices, rails, expiry) plus a one-time <code>updateKey</code></td></tr>
+    <tr><td><code>GET /search?q=…</code></td><td class="price">$0.001</td><td>Ranked results with <code>skill.md</code> URLs, prices and rails, each carrying <code>score</code> and <code>matched</code> so relevance is explainable</td></tr>
+    <tr><td><code>GET /skills.json</code></td><td class="price">free</td><td>The <b>whole public index</b>, every live listing with its signature</td></tr>
+    <tr><td><code>GET /listing/:id</code> · <code>POST /check-signature</code> · <code>GET /</code> · <code>/health</code> · <code>/skill.md</code> · <code>/.well-known/x402</code> · <code>/openapi.json</code></td><td class="price">free</td><td>Lookup, signature validation, discovery</td></tr>
+    <tr><td><code>GET /index.html</code></td><td class="price">free</td><td>A <b>working browser checkout</b>, connect a wallet and buy a search</td></tr>
+  </table></div>
+</section>
+
+<section class="wrap">
+  <h2>How a paid call works</h2>
+  <figure>
+  <svg viewBox="0 0 880 250" role="img" aria-label="Flow: the agent requests a resource, the server answers 402 with two payment rails, the agent signs on Base or Solana, the facilitator verifies and settles, and the server returns 200 with the artifact.">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/>
+      </marker>
+    </defs>
+    <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif" text-anchor="middle">
+      <!-- 1. agent -->
+      <rect x="8" y="93" width="118" height="64" rx="10" fill="var(--card)" stroke="var(--border)"/>
+      <text x="67" y="118" font-size="14" font-weight="600" fill="var(--fg)">Agent</text>
+      <text x="67" y="137" font-size="11" fill="var(--muted)">GET /resource</text>
+  
+      <!-- 2. the 402 -->
+      <rect x="166" y="93" width="170" height="64" rx="10" fill="var(--card)" stroke="var(--accent)"/>
+      <text x="251" y="116" font-size="14" font-weight="600" fill="var(--accent)">402 Payment Required</text>
+      <text x="251" y="136" font-size="11" fill="var(--muted)">accepts: [ two rails ]</text>
+  
+      <!-- 3a. EVM rail -->
+      <rect x="376" y="25" width="164" height="58" rx="10" fill="var(--card)" stroke="var(--border)"/>
+      <text x="458" y="47" font-size="13" font-weight="600" fill="var(--fg)">USDC on Base</text>
+      <text x="458" y="65" font-size="11" fill="var(--muted)">EIP-3009 signature</text>
+  
+      <!-- 3b. Solana rail -->
+      <rect x="376" y="167" width="164" height="58" rx="10" fill="var(--card)" stroke="var(--border)"/>
+      <text x="458" y="189" font-size="13" font-weight="600" fill="var(--fg)">USDC on Solana</text>
+      <text x="458" y="207" font-size="11" fill="var(--muted)">signed SPL transfer</text>
+  
+      <text x="458" y="130" font-size="12" font-style="italic" fill="var(--muted)">the client picks</text>
+  
+      <!-- 4. settle -->
+      <rect x="576" y="93" width="170" height="64" rx="10" fill="var(--card)" stroke="var(--border)"/>
+      <text x="661" y="116" font-size="13" font-weight="600" fill="var(--fg)">X-PAYMENT</text>
+      <text x="661" y="136" font-size="11" fill="var(--muted)">facilitator: verify → settle</text>
+  
+      <!-- 5. the goods -->
+      <rect x="786" y="93" width="86" height="64" rx="10" fill="var(--accent)"/>
+      <text x="829" y="118" font-size="14" font-weight="700" fill="#fff">200</text>
+      <text x="829" y="136" font-size="11" fill="#dbe6ff">artifact</text>
+  
+      <g fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#ah)">
+        <path d="M126,125 L158,125"/>
+        <path d="M336,116 C356,116 356,54 368,54"/>
+        <path d="M336,134 C356,134 356,196 368,196"/>
+        <path d="M540,54 C556,54 556,116 568,116"/>
+        <path d="M540,196 C556,196 556,134 568,134"/>
+        <path d="M746,125 L778,125"/>
+      </g>
+    </g>
+  </svg>
+    <figcaption>One round trip of overhead. Every 402 quotes both rails; the client signs whichever chain it holds USDC on.</figcaption>
+  </figure>
+</section>
+
+<section class="wrap">
+  <h2>Two rails, one price</h2>
+  <div class="rails">
+    <div class="rail">
+      <b>USDC on Base</b>
+      <div class="k">network <code>base-sepolia</code> / <code>base</code></div>
+      <div class="k">scheme <code>exact</code> · EIP-3009 <code>transferWithAuthorization</code></div>
+      <div class="k">payTo <code>0x40252CFDF8B20Ed757D61ff157719F33Ec332402</code></div>
+    </div>
+    <div class="rail">
+      <b>USDC on Solana</b>
+      <div class="k">network <code>solana</code> / <code>solana-devnet</code></div>
+      <div class="k">scheme <code>exact</code> · SPL <code>transferChecked</code>, fee sponsored</div>
+      <div class="k">payTo <code>WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW</code></div>
+    </div>
+  </div>
+  <p style="margin-top:14px">Both rails appear in the <code>accepts</code> array of every 402. Settlement runs through
+  each rail's <a href="https://www.x402.org/">x402 facilitator</a>, and the 200 carries an
+  <code>X-PAYMENT-RESPONSE</code> receipt naming the rail and the transaction.</p>
+</section>
+
+<section class="wrap">
+  <h2>Quickstart</h2>
+  <pre># 1. run it, seeded on first boot, so the index is not empty
+npm install &amp;&amp; npm run dev                    # http://localhost:4030
+
+# 2. the index is free
+curl -s localhost:4030/skills.json | jq '{count, policy}'
+# { "count": 4, "policy": "Every listing here accepts USDC on both Base and Solana." }
+
+# 3. search costs $0.001 → the dual-rail challenge
+curl -s 'localhost:4030/search?q=domain' | jq '.accepts[] | {network, payTo, maxAmountRequired}'
+# { "network": "base-sepolia", "payTo": "0x40252CF…2402", "maxAmountRequired": "1000" }
+# { "network": "solana",       "payTo": "WwwuGbqH…T3WwW", "maxAmountRequired": "1000" }
+
+# 4. pay → ranked listings, each with the skill.md URL you need next
+const pay = wrapFetchWithPayment(fetch, wallet);
+const { results } = await (await pay(`${BASE}/search?q=domain&amp;rail=solana`)).json();
+
+results[0].skillMdUrl   // "https://…/x402-domains/main/skill.md"
+results[0].score        // 11
+results[0].matched      // ["name", "category", "description", "resource"]</pre>
+</section>
+
+<section class="wrap">
+  <h2>The one rule</h2>
+  <p><b>A listing must carry both an EVM rail and a Solana rail.</b> <code>POST /register</code> returns <code>422 NOT_DUAL_RAIL</code> otherwise. Not a warning, not a badge, a rejection.</p>
+  <p>An agent's wallet lives on exactly one chain. A single-rail entry is unusable to everyone on the other one, and an index whose entries you cannot pay is a list of names, not a directory. Because the rule holds for every row, <code>GET /search</code> never needs a “can I actually pay this” filter: the answer is always yes.</p>
+  <pre>curl -s localhost:4030/skills.json | jq '.listings[].listing.rails[] | {rail, network}'
+
+{ "rail": "evm",    "network": "base-sepolia" }
+{ "rail": "solana", "network": "solana" }</pre>
+</section>
+
+<section class="wrap">
+  <h2>Why the index is free and search is not</h2>
+  <p><code>GET /skills.json</code> costs nothing. A directory nobody can read is not a directory, and gatekeeping the list would defeat the point of publishing it.</p>
+  <p>What costs $0.001 is <b>ranking and filtering</b>, the query, the score, the rail filter, the price ceiling. That is real work on your behalf, and it is what an agent actually wants: not “here are all 400 services” but “here are the three that do what I need, on my chain, under my budget.”</p>
+</section>
+
+<section class="wrap">
+  <h2>A working browser checkout</h2>
+  <p>The repo ships <code>public/index.html</code>, a real checkout, not a mockup. Serve it and a human can connect a wallet and buy a search:</p>
+  <pre>&lt;script type="module" src="https://unpkg.com/@three-ws/x402-payment-modal"&gt;&lt;/script&gt;
+
+&lt;button data-x402-endpoint="/search?q=domain"
+        data-x402-method="GET"
+        data-x402-merchant="x402-skill-registry"
+        data-x402-action="Search the registry"&gt;Pay $0.001 &amp;amp; search&lt;/button&gt;
+
+&lt;script&gt;
+  addEventListener("x402:result", (e) =&gt; render(e.detail.data.results));
+&lt;/script&gt;</pre>
+  <p>The modal reads <b>both rails</b> out of the 402 and offers the wallet choice itself, Phantom for Solana, any EVM wallet for Base, so nothing extra was needed beyond having two entries in <code>accepts</code>. It also does SIWX re-entry (sign in once, later purchases skip the prompt) and per-origin spending caps, so a page cannot quietly drain a wallet.</p>
+</section>
+
+<section class="wrap">
+  <h2>Signed, but not endorsed</h2>
+  <p>Every listing is HMAC-SHA256 over canonical JSON, and <code>POST /check-signature</code> validates one for free. But read a signature for what it is: proof that <i>this registry recorded that listing</i>, not that the service behind <code>skillMdUrl</code> behaves as described. Fetch the <code>skill.md</code> and judge for yourself, which is exactly why the listing carries that URL.</p>
+  <p>Seeded rows carry <code>origin: "seed"</code> and registered ones <code>origin: "registered"</code>, distinguishable in every response, a seeded row is not pretending to be traction.</p>
+</section>
+
+<footer class="wrap">
+  <p>
+    <a href="https://github.com/nirholas/x402-skill-registry">GitHub</a> ·
+    <a href="https://github.com/nirholas/x402-skill-registry/blob/main/skill.md">skill.md</a> ·
+    <a href="https://github.com/nirholas/x402-skill-registry/blob/main/public/.well-known/x402">.well-known/x402</a> ·
+    <a href="https://github.com/nirholas/x402-skill-registry/blob/main/openapi.json">openapi.json</a> ·
+    <a href="https://x402.org">x402 protocol</a>
+  </p>
+  <p>Part of the <a href="https://github.com/nirholas/x402-suite">x402 Suite</a> · Apache-2.0 · <a href="mailto:nichxbt@gmail.com">nichxbt@gmail.com</a></p>
+</footer>
+</body>
+</html>

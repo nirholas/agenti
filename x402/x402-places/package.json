@@ -1,0 +1,71 @@
+{
+  "name": "x402-places",
+  "version": "0.1.0",
+  "description": "Nearby-places search over live OpenStreetMap Overpass data for AI agents, paid per call in USDC on Solana or Base over x402. Optional Yelp enrichment.",
+  "license": "Apache-2.0",
+  "author": "nirholas <nichxbt@gmail.com>",
+  "type": "module",
+  "main": "dist/server.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nirholas/x402-places"
+  },
+  "homepage": "https://nirholas.github.io/x402-places/",
+  "bugs": {
+    "url": "https://github.com/nirholas/x402-places/issues",
+    "email": "nichxbt@gmail.com"
+  },
+  "keywords": [
+    "x402",
+    "http-402",
+    "micropayments",
+    "usdc",
+    "solana",
+    "base",
+    "ai-agents",
+    "agentic-commerce",
+    "openstreetmap",
+    "overpass",
+    "poi",
+    "places",
+    "local-search",
+    "geo",
+    "yelp",
+    "express",
+    "typescript",
+    "claude-code-plugin"
+  ],
+  "scripts": {
+    "dev": "tsx src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "client": "tsx examples/agent-client.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "x402": "^1.2.0",
+    "x402-express": "^1.2.0"
+  },
+  "optionalDependencies": {
+    "@three-ws/x402-payment-modal": "^1.2.0",
+    "@solana/web3.js": "^3.2.1",
+    "@solana/spl-token": "^0.4.9"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.19.2",
+    "typescript": "^7.0.2",
+    "viem": "^2.21.55",
+    "x402-fetch": "^1.2.0"
+  },
+  "engines": {
+    "node": "^22.20.0 || >=24.5.0"
+  },
+  "overrides": {
+    "ws@>=8.0.0 <8.23.0": "^8.23.1",
+    "ws@>=7.0.0 <7.5.14": "^7.5.14"
+  }
+}

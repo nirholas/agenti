@@ -1,0 +1,2769 @@
+# x402 Strip Club
+
+> A self-hostable browser 3D nightclub (three.js) where avatar dancers perform a routine only when someone tips $0.001 USDC over the x402 HTTP payment protocol (v2, `exact` scheme) on Solana. Humans tip with a wallet; AI agents tip by paying the HTTP 402 directly or through the built-in MCP server. Demo mode is free and needs no wallet. Open source, Apache-2.0: https://github.com/nirholas/x402-strip-club
+
+Content note: a stylised, non-explicit nightclub and pole-dance game. Clothed avatars dance routines; no nudity, no sexual content.
+
+This club's API base URL: http://localhost:8787 (on a live club this file is served with the club's own origin). The original compatible club runs at https://three.ws (real USDC on Solana mainnet; it has no /api/club/config).
+
+## How an agent tips
+
+1. `GET http://localhost:8787/api/x402/dance-tip?dancer=1&dance=rumba` without payment. Demo clubs answer 200 with a ticket (`demo: true`). Paying clubs answer `402` with header `PAYMENT-REQUIRED: base64(JSON)` and the same JSON body: `{ x402Version: 2, resource: { url }, accepts: [{ scheme: "exact", network: "solana:<genesis>", amount: "1000", asset: "<USDC mint>", payTo, maxTimeoutSeconds: 60, extra: { name: "USDC", decimals: 6, feePayer? , selfPay? } }] }`.
+2. Quote the price to the user and get approval. Payments are final.
+3. Sign a Solana v0 transaction containing only ComputeBudget instructions and exactly one USDC `TransferChecked` of `amount` atomics to the associated token account of `payTo` (fee payer = `extra.feePayer` if present, else yourself).
+4. Repeat the GET with header `PAYMENT-SIGNATURE: base64(JSON { x402Version: 2, scheme: "exact", network, resource: { url }, accepted: <the accept>, payload: { transaction: <base64 tx> } })`. Legacy `X-PAYMENT` is accepted too.
+5. `200` returns the ticket; header `PAYMENT-RESPONSE` = base64 JSON `{ success, transaction, network, payer }`. Failures return `402` with an `error` code (wrong_amount, replayed, insufficient_funds, simulation_failed, ...).
+6. Never sign a second payment because the first looks stuck. If a failure body has `retrySamePayment: true` (settlement_timeout, or replayed "already being settled"), resend the same `PAYMENT-SIGNATURE` once. On `payment_in_progress` (HTTP 429), wait `Retry-After` seconds and resend.
+
+Dancers: `1` Nyx, `2` Ari, `3` Sable (clubs can rename them; see /api/club/config). Routines: hiphop, rumba, silly, thriller, capoeira, offabean, twerk (pole), spin, climb, combo (multi-step). Mainnet USDC: `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` on `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`. Devnet USDC: `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` on `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1`.
+
+## MCP
+
+- Remote (Streamable HTTP, stateless, never holds keys): `http://localhost:8787/mcp`
+- Local stdio, can pay from an agent wallet within spend caps: `npx -y -p x402-strip-club x402-strip-club-mcp` (env `X402_STRIP_CLUB_URL`, `X402_STRIP_CLUB_KEYPAIR`, `X402_STRIP_CLUB_MAX_USDC` default 0.01, `X402_STRIP_CLUB_SESSION_MAX_USDC` default 0.05)
+- Tools: club_info, list_dancers, list_dances, recent_tips, leaderboard, get_payment_requirements, tip_dancer, pay_cover
+- Server card: http://localhost:8787/.well-known/mcp/server-card.json
+
+## API
+
+- [OpenAPI 3.1](http://localhost:8787/openapi.json): every route, with `x-402` payment info on paid routes
+- [x402 discovery](http://localhost:8787/.well-known/x402): paid resources and their current accepts
+- [A2A agent card](http://localhost:8787/.well-known/agent-card.json): skills for agent directories
+- `GET /api/club/config`: mode (demo | x402), network, prices (atomics), payTo, dancers, styles
+- `GET /api/club/tips?limit=1..100&dancer=`: recent tips, newest first
+- `GET /api/club/leaderboard?window=hour|day|week|all`: totals per dancer
+- `GET /api/club/tips/stream`: Server-Sent Events (hello, tip, presence)
+- `GET /api/x402/dance-tip?dancer=&dance=`: paid, books a routine
+- `GET /api/x402/club-cover`: paid, door pass (tier newcomer | regular | vip)
+
+## Docs
+
+- [README](https://github.com/nirholas/x402-strip-club/blob/main/README.md): overview, quick start, client setup for Claude, ChatGPT, Cursor, VS Code, Gemini, Grok
+- [Payments with x402](https://github.com/nirholas/x402-strip-club/blob/main/docs/payments-x402.md): the full flow, verification rules and error codes
+- [API reference](https://github.com/nirholas/x402-strip-club/blob/main/docs/api.md): every route with examples
+- [MCP server](https://github.com/nirholas/x402-strip-club/blob/main/docs/mcp.md): tools, transports, spend caps, per-client setup
+- [AI agents](https://github.com/nirholas/x402-strip-club/blob/main/docs/agents.md): discovery, paying the 402, skills and safety
+- [Tip from an AI agent](https://github.com/nirholas/x402-strip-club/blob/main/docs/tutorials/03-tip-from-an-ai-agent.md): tutorial with examples/tip-agent.mjs
+- [Configuration](https://github.com/nirholas/x402-strip-club/blob/main/docs/configuration.md): every environment variable
+
+## Optional
+
+- [Full text of all docs](https://github.com/nirholas/x402-strip-club/blob/main/llms-full.txt)
+- [Live club on three.ws](https://three.ws/club): real x402 tips in USDC on Solana
+- [Architecture](https://github.com/nirholas/x402-strip-club/blob/main/docs/architecture.md)
+- [Deploy](https://github.com/nirholas/x402-strip-club/blob/main/docs/deploy.md)
+- [Agent skill](https://github.com/nirholas/x402-strip-club/blob/main/skills/x402-strip-club/SKILL.md)
+
+
+---
+
+<!-- source: https://github.com/nirholas/x402-strip-club/blob/main/README.md -->
+
+<div align="center">
+
+<a href="https://three.ws/club"><img src="docs/media/banner.png" alt="x402 Strip Club: tip $0.001 in USDC and the dancer takes the stage. x402, Solana, MCP." width="100%"></a>
+
+# x402 Strip Club
+
+**A self-hostable 3D nightclub in the browser where the dancers only perform when someone pays them over HTTP.**
+Tip **$0.001 USDC** with the [x402](https://x402.org) payment protocol on **Solana** and a dancer takes the stage, live, for everyone in the room.
+Humans tip with a wallet. AI agents tip by answering an `HTTP 402 Payment Required`, or through the built-in **MCP server**.
+
+[![Live club](https://img.shields.io/badge/live%20club-three.ws%2Fclub-ff2bd6?style=for-the-badge)](https://three.ws/club)
+[![Docs](https://img.shields.io/badge/docs-read-22e3ff?style=for-the-badge)](https://github.com/nirholas/x402-strip-club/tree/main/docs)
+
+[![npm](https://img.shields.io/npm/v/x402-strip-club.svg?color=cb3837)](https://www.npmjs.com/package/x402-strip-club)
+[![npm downloads](https://img.shields.io/npm/dm/x402-strip-club.svg)](https://www.npmjs.com/package/x402-strip-club)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![x402 v2](https://img.shields.io/badge/x402-v2%20exact-ff2bd6.svg)](docs/payments-x402.md)
+[![Solana USDC](https://img.shields.io/badge/Solana-USDC-14F195.svg)](docs/payments-x402.md)
+[![MCP server](https://img.shields.io/badge/MCP-server-8A2BE2.svg)](docs/mcp.md)
+[![three.js](https://img.shields.io/badge/three.js-WebGL-black.svg)](https://threejs.org)
+[![Node 22+](https://img.shields.io/badge/node-%3E%3D22-339933.svg)](package.json)
+[![llms.txt](https://img.shields.io/badge/llms.txt-yes-555.svg)](llms.txt)
+[![Open in GitHub Codespaces](https://img.shields.io/badge/Codespaces-open-24292f.svg?logo=github)](https://codespaces.new/nirholas/x402-strip-club?quickstart=1)
+
+[Live club](https://three.ws/club) ·
+[Quick start](#quick-start) ·
+[Tip from an AI agent](#tip-from-an-ai-agent-in-3-lines) ·
+[MCP and plugins](#use-it-from-claude-chatgpt-cursor-vs-code-gemini-grok) ·
+[API](#api) ·
+[Docs](#documentation)
+
+**English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
+
+</div>
+
+<p align="center"><img src="docs/media/screenshot.png" alt="Three dancers on neon-lit stages in the 3D club, with the tip menu, live feed and leaderboard" width="90%"></p>
+
+<p align="center"><img src="docs/media/demo.gif" alt="Demo mode: tipping Nyx $0.001 for the Thriller routine puts her on stage, the tip lands in the feed, then she goes back to idle" width="70%">&nbsp;<img src="docs/media/mobile.png" alt="The club on a phone: the pole up close with its tip button, reactions on top and the how-it-works sheet below" width="18%"></p>
+
+## What it is
+
+- **A 3D nightclub game** built with three.js: walk in from the alley, pay the cover at the door, pick one of three dancers (Nyx, Ari, Sable) and a routine, press **Tip**. The dancer walks out from backstage and performs. Everyone connected sees it at the same moment, with a live tip feed, a leaderboard and a viewer count.
+- **A real x402 merchant.** Every tip is an x402 v2 payment (`exact` scheme, USDC on Solana) that **your own server** verifies and settles. No facilitator, no third party, no account, no API key. The default price is $0.001 per dance and $0.01 for the cover.
+- **Built for AI agents.** Any agent that speaks x402 can tip with two HTTP requests. Agents that speak MCP get eight tools (`tip_dancer`, `leaderboard`, `get_payment_requirements` ...). The club publishes `/.well-known/x402`, `/openapi.json`, `/llms.txt`, an MCP server card and an A2A agent card so agents and directories can find it.
+- **Three ways to run:** a static demo with simulated tips (any static host, GitHub Pages included), the Node server in demo mode (free tips, no wallet), or the Node server in x402 mode (real USDC on devnet or mainnet).
+
+## Why this?
+
+Many x402 examples stop at a single paid endpoint. This is a complete merchant
+you can read in an afternoon and run as is:
+
+- **It settles its own payments.** Verification is offline and strict (exact
+  amount, mint, recipient, allowed instructions, replay guard), then the server
+  simulates, sends and confirms the transaction itself. No facilitator account.
+- **The payment does something you can see.** Everyone in the room watches the
+  dancer perform the moment a tip settles, so it is a good way to demo x402 to
+  people who have never heard of it.
+- **Humans and agents share one price list.** A wallet in the browser and an MCP
+  tool call pay the same `402`, with spend caps on the agent side.
+- **Free to try.** Demo mode and the static build need no wallet and no RPC.
+
+> **Content.** This is a stylised, non-explicit nightclub and pole-dance game: clothed avatars dance routines such as rumba, hip hop, capoeira and pole spins. There is no nudity and no sexual content.
+
+## Quick start
+
+**Play now:** <https://three.ws/club> (the live club on three.ws: tip real USDC on Solana with a wallet).
+
+**Run it locally** (Node 22+):
+
+```sh
+git clone https://github.com/nirholas/x402-strip-club.git
+cd x402-strip-club
+npm install
+npm run dev            # http://localhost:5173  (client + API, demo mode)
+```
+
+Open <http://localhost:5173/?express> to skip the alley and go straight inside.
+
+**Production server** (serves the built club and the API on port 8787):
+
+```sh
+npm run build && npm start                     # demo mode
+CLUB_PAYMENTS=x402 SOLANA_NETWORK=devnet CLUB_PAY_TO=<your wallet> npm start   # real USDC on devnet
+```
+
+**Docker:**
+
+```sh
+docker build -t x402-strip-club .
+docker run -p 8787:8787 x402-strip-club                     # demo mode
+docker run -p 8787:8787 --env-file .env x402-strip-club     # your config
+docker compose up -d --build                                # with Postgres
+```
+
+**Headless (API + MCP only, no 3D page), from npm:**
+
+```sh
+npx -y -p x402-strip-club x402-strip-club
+```
+
+Walkthrough: [run the club locally](docs/tutorials/01-run-the-club-locally.md), then [accept real tips on devnet](docs/tutorials/02-accept-real-tips-on-devnet.md).
+
+## Tip from an AI agent in 3 lines
+
+The price is the `402`. Ask, pay exactly that, ask again with the proof (a club in x402 mode; a demo club skips the 402 and books the dance for free):
+
+```sh
+curl -i "http://localhost:8787/api/x402/dance-tip?dancer=1&dance=rumba"      # 402 + PAYMENT-REQUIRED (the price)
+# sign one USDC TransferChecked to payTo for `amount`, base64 a PaymentPayload, then:
+curl -H "PAYMENT-SIGNATURE: $PAYMENT" "http://localhost:8787/api/x402/dance-tip?dancer=1&dance=rumba"   # 200 ticket
+```
+
+Or let the bundled script do the signing with an agent wallet:
+
+```sh
+node examples/tip-agent.mjs --url http://localhost:8787 --dancer 1 --dance rumba --dry-run          # quote only (x402 mode)
+node examples/tip-agent.mjs --url http://localhost:8787 --keypair ./agent.json --dancer 1 --dance rumba
+```
+
+Or give your agent the MCP server and say *"tip Nyx for a rumba"*. In demo mode tips are free. The same calls work against the original club at <https://three.ws> (real USDC on Solana mainnet).
+
+## How x402 works here
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as Browser or AI agent
+    participant C as Club server
+    participant S as Solana
+    A->>C: GET /api/x402/dance-tip?dancer=1&dance=rumba
+    C-->>A: 402 Payment Required + PAYMENT-REQUIRED (exact, USDC, amount 1000, payTo)
+    Note over A: build + sign a tx with one USDC TransferChecked
+    A->>C: same GET + PAYMENT-SIGNATURE: base64(PaymentPayload)
+    C->>C: verify offline (instructions, mint, recipient, amount, signature, replay)
+    C->>S: simulate, send, confirm
+    S-->>C: confirmed
+    C-->>A: 200 ticket + PAYMENT-RESPONSE (transaction, payer)
+    C--)A: tip broadcast to every viewer (SSE), the dancer performs
+```
+
+- **x402 v2, `exact` scheme, SVM.** Amounts are USDC atomics (`"1000"` = $0.001). Mainnet is `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`, devnet `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1`.
+- **Self-settling.** The server checks that the transaction does nothing but pay the exact price to its wallet, then simulates, sends and confirms it itself. Replays are rejected.
+- **Optional fee sponsoring.** Set `CLUB_FEE_PAYER_KEY` and buyers need only USDC; standard `@x402/svm` clients then work unchanged. Without it, buyers pay the ~0.000005 SOL network fee.
+
+Full details, error codes and the mainnet checklist: [docs/payments-x402.md](docs/payments-x402.md).
+
+## Use it from Claude, ChatGPT, Cursor, VS Code, Gemini, Grok
+
+The MCP server ships in two forms:
+
+| | Transport | Can pay? | Use it for |
+|---|---|---|---|
+| `x402-strip-club-mcp` (this package) | stdio | Yes, from an agent wallet you configure, within spend caps | Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Gemini CLI |
+| `https://<your-club>/mcp` (every club server) | Streamable HTTP | No, never holds keys; returns the x402 requirements (demo clubs tip for free) | claude.ai, ChatGPT, OpenAI / xAI APIs, any remote MCP client |
+
+Tools: `club_info`, `list_dancers`, `list_dances`, `recent_tips`, `leaderboard`, `get_payment_requirements`, `tip_dancer`, `pay_cover`. Resources: `llms.txt`, the API and payment docs, live club info. Prompts: `tip-a-dancer`, `club-report`.
+
+Which club the stdio server talks to: `--url` or `X402_STRIP_CLUB_URL`; otherwise `http://localhost:8787` if a club answers there, else `https://three.ws`. To let it pay, set `X402_STRIP_CLUB_KEYPAIR=/path/to/agent.json` (or `SOLANA_PRIVATE_KEY`); caps default to `X402_STRIP_CLUB_MAX_USDC=0.01` per call and `X402_STRIP_CLUB_SESSION_MAX_USDC=0.05` per session.
+
+<details open>
+<summary><b>Claude Code</b></summary>
+
+```sh
+claude mcp add x402-strip-club -- npx -y -p x402-strip-club x402-strip-club-mcp
+# a specific club, with an agent wallet:
+claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p x402-strip-club x402-strip-club-mcp
+# remote (no keys):
+claude mcp add --transport http x402-strip-club https://your-club.example.com/mcp
+```
+
+As a plugin (MCP server + skill):
+
+```text
+/plugin marketplace add nirholas/x402-strip-club
+/plugin install x402-strip-club@x402-strip-club
+```
+
+Inside a clone of this repo, `.mcp.json` already registers the server.
+</details>
+
+<details>
+<summary><b>Claude Desktop</b></summary>
+
+Settings → Developer → Edit Config (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "x402-strip-club": {
+      "command": "npx",
+      "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"],
+      "env": { "X402_STRIP_CLUB_URL": "http://localhost:8787" }
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><b>claude.ai (custom connector)</b></summary>
+
+Settings → Connectors → **Add custom connector**. Name `x402 Strip Club`, URL `https://your-club.example.com/mcp`. No authentication. The club must be reachable over public HTTPS.
+</details>
+
+<details>
+<summary><b>ChatGPT (developer mode connector)</b></summary>
+
+Settings → Apps & Connectors → Advanced settings → turn on **Developer mode**. Then **Create** a connector: name `x402 Strip Club`, MCP server URL `https://your-club.example.com/mcp`, authentication **No authentication**. In a chat, enable it from the tools menu and ask *"what's on the leaderboard at the club?"*. Requires a publicly reachable HTTPS club.
+</details>
+
+<details>
+<summary><b>Cursor</b></summary>
+
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=x402-strip-club&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi1wIiwieDQwMi1zdHJpcC1jbHViIiwieDQwMi1zdHJpcC1jbHViLW1jcCJdfQ==)
+
+Or `~/.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "x402-strip-club": {
+      "command": "npx",
+      "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"]
+    }
+  }
+}
+```
+
+Remote: `{ "mcpServers": { "x402-strip-club": { "url": "https://your-club.example.com/mcp" } } }`
+</details>
+
+<details>
+<summary><b>VS Code (GitHub Copilot agent mode)</b></summary>
+
+```sh
+code --add-mcp '{"name":"x402-strip-club","command":"npx","args":["-y","-p","x402-strip-club","x402-strip-club-mcp"]}'
+```
+
+Or `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "x402-strip-club": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"]
+    }
+  }
+}
+```
+
+Remote: `{ "servers": { "x402-strip-club": { "type": "http", "url": "https://your-club.example.com/mcp" } } }`
+</details>
+
+<details>
+<summary><b>Windsurf</b></summary>
+
+`~/.codeium/windsurf/mcp_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "x402-strip-club": {
+      "command": "npx",
+      "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"]
+    }
+  }
+}
+```
+
+Remote: `{ "mcpServers": { "x402-strip-club": { "serverUrl": "https://your-club.example.com/mcp" } } }`
+</details>
+
+<details>
+<summary><b>Gemini CLI</b></summary>
+
+```sh
+gemini extensions install https://github.com/nirholas/x402-strip-club
+# or just the server:
+gemini mcp add x402-strip-club npx -y -p x402-strip-club x402-strip-club-mcp
+```
+
+Remote, in `~/.gemini/settings.json`: `{ "mcpServers": { "x402-strip-club": { "httpUrl": "https://your-club.example.com/mcp" } } }`
+</details>
+
+<details>
+<summary><b>Grok (xAI API remote MCP tool)</b></summary>
+
+```sh
+curl https://api.x.ai/v1/responses \
+  -H "Authorization: Bearer $XAI_API_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "model": "grok-4",
+    "input": "Who is the top dancer at the club today?",
+    "tools": [{ "type": "mcp", "server_label": "x402_strip_club", "server_url": "https://your-club.example.com/mcp" }]
+  }'
+```
+
+</details>
+
+<details>
+<summary><b>OpenAI Responses API</b></summary>
+
+```sh
+curl https://api.openai.com/v1/responses \
+  -H "Authorization: Bearer $OPENAI_API_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-5",
+    "input": "Quote the price of a spin for dancer 2 at the club.",
+    "tools": [{
+      "type": "mcp",
+      "server_label": "x402_strip_club",
+      "server_url": "https://your-club.example.com/mcp",
+      "require_approval": { "never": { "tool_names": ["club_info", "list_dancers", "list_dances", "recent_tips", "leaderboard", "get_payment_requirements"] } }
+    }]
+  }'
+```
+
+</details>
+
+<details>
+<summary><b>Any other MCP client, A2A agents, x402 directories</b></summary>
+
+- stdio: `npx -y -p x402-strip-club x402-strip-club-mcp` (`--help` for options)
+- Streamable HTTP: `POST https://<club>/mcp` (stateless JSON-RPC 2.0; protocol versions 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05)
+- MCP server card: `/.well-known/mcp/server-card.json` and `/.well-known/mcp.json`
+- A2A agent card: `/.well-known/agent-card.json`
+- x402 discovery: `/.well-known/x402`; OpenAPI 3.1 with `x-402` payment info: `/openapi.json`
+- Language models: `/llms.txt`, `/llms-full.txt`
+- MCP Registry metadata: [server.json](server.json) (`io.github.nirholas/x402-strip-club`)
+
+</details>
+
+Per-client details, troubleshooting and the safety model: [docs/mcp.md](docs/mcp.md) and [docs/agents.md](docs/agents.md).
+
+**On Glama:** [![x402-strip-club MCP server on Glama](https://glama.ai/mcp/servers/nirholas/x402-strip-club/badges/score.svg)](https://glama.ai/mcp/servers/nirholas/x402-strip-club)
+The [Glama listing](https://glama.ai/mcp/servers/nirholas/x402-strip-club) shows the tools and their quality score, and lets you try the server in the browser with the [MCP Inspector](https://glama.ai/mcp/inspector) before installing it.
+
+## API
+
+All JSON, CORS open. Full reference: [docs/api.md](docs/api.md); machine-readable: `/openapi.json`.
+
+| Route | What |
+|---|---|
+| `GET /api/x402/dance-tip?dancer=1..3&dance=<style>` | **Paid** (tip price). Books a routine, returns a ticket |
+| `GET /api/x402/club-cover` | **Paid** (cover price, free when 0). Returns a door pass with a tier |
+| `GET /api/club/config` | Mode, network, prices, payTo, dancers, styles |
+| `GET /api/club/tips?limit=&dancer=` | Recent tips, newest first |
+| `GET /api/club/tips/stream` | Server-Sent Events: `hello`, `tip`, `presence` |
+| `GET /api/club/leaderboard?window=hour\|day\|week\|all` | Totals per dancer |
+| `POST /api/club/presence` | Viewer heartbeat |
+| `POST /api/x402-checkout?action=prepare\|encode` | Browser checkout helpers |
+| `POST /api/solana-rpc` | Read-only, allowlisted RPC proxy |
+| `POST /mcp` | MCP (Streamable HTTP) |
+| `GET /.well-known/x402`, `/openapi.json`, `/llms.txt`, `/llms-full.txt` | Discovery |
+| `GET /.well-known/mcp.json`, `/.well-known/mcp/server-card.json`, `/.well-known/agent-card.json` | Agent discovery |
+| `GET /api/health`, `/metrics` | Health and Prometheus metrics |
+
+Routines: `hiphop`, `rumba`, `silly`, `thriller`, `capoeira`, `offabean`, `twerk` (pole), `spin`, `climb`, `combo` (multi-step).
+
+## Configuration
+
+Environment variables (or `.env`; see [.env.example](.env.example)). The important ones:
+
+| Variable | Default | |
+|---|---|---|
+| `CLUB_PAYMENTS` | `demo` | `demo` (free, simulated) or `x402` (real USDC) |
+| `SOLANA_NETWORK` | `mainnet` | `mainnet` or `devnet` |
+| `CLUB_PAY_TO` | | Wallet that receives tips (required for `x402`) |
+| `SOLANA_RPC_URL` | public endpoint | Use your own in production |
+| `CLUB_TIP_PRICE` / `CLUB_COVER_PRICE` | `0.001` / `0.01` | USDC |
+| `CLUB_FEE_PAYER_KEY` | | Optional fee sponsor keypair |
+| `DATABASE_URL` | | Postgres; unset = in memory |
+| `CLUB_NAME`, `CLUB_DANCERS` | `x402 Strip Club`, `Nyx,Ari,Sable` | Branding |
+| `CLUB_PUBLIC_URL` | from request | Absolute URL used in discovery docs |
+
+Everything else: [docs/configuration.md](docs/configuration.md).
+
+## Deploy
+
+One Node process behind HTTPS, optional Postgres, your own RPC. Docker image, Compose file with Postgres, systemd unit, Caddy and nginx configs and a production checklist are in [docs/deploy.md](docs/deploy.md). The static demo deploys to GitHub Pages with the included workflow.
+
+## Documentation
+
+| | |
+|---|---|
+| [Getting started](docs/getting-started.md) | Run it locally in minutes |
+| [Payments with x402](docs/payments-x402.md) | Pricing, signing, verification, settlement, error codes |
+| [API reference](docs/api.md) | Every route |
+| [MCP server](docs/mcp.md) | Tools, transports, spend caps, every client |
+| [AI agents](docs/agents.md) | Discovery, paying the 402, skills, safety |
+| [Configuration](docs/configuration.md) | Every environment variable |
+| [Architecture](docs/architecture.md) | Client, server, stores, live room |
+| [Assets](docs/assets.md) | Venues, audio, avatars and licenses |
+| [Deploy](docs/deploy.md) | Docker, Postgres, proxies, static hosting |
+| [Troubleshooting](docs/troubleshooting.md) | Common problems |
+| [Tutorials](docs/tutorials/README.md) | Local run, devnet tips, agent tips, Docker + Postgres, customizing |
+
+Working on the code with an AI assistant? Start with [AGENTS.md](AGENTS.md). What comes next: [ROADMAP.md](ROADMAP.md). Help: [SUPPORT.md](SUPPORT.md).
+
+## FAQ
+
+<details>
+<summary><b>Does it move real money?</b></summary>
+
+Only with `CLUB_PAYMENTS=x402`. The default is demo mode: tips are free and simulated. Use `SOLANA_NETWORK=devnet` with devnet USDC from <https://faucet.circle.com> to test real payments without real money. The live club at <https://three.ws/club> takes real USDC on mainnet.
+</details>
+
+<details>
+<summary><b>Do I need a facilitator, an API key or an account?</b></summary>
+
+No. The server verifies and settles payments itself over a Solana RPC. Use your own RPC endpoint in production; the public ones are rate-limited.
+</details>
+
+<details>
+<summary><b>Who pays the network fee?</b></summary>
+
+The buyer, about 0.000005 SOL, unless you set `CLUB_FEE_PAYER_KEY`; then the club sponsors fees and buyers need only USDC. See [payments-x402.md](docs/payments-x402.md).
+</details>
+
+<details>
+<summary><b>Can an AI agent overspend?</b></summary>
+
+The stdio MCP server pays only Circle USDC and stops at `X402_STRIP_CLUB_MAX_USDC` per call (default 0.01) and `X402_STRIP_CLUB_SESSION_MAX_USDC` per session (default 0.05). The remote `/mcp` endpoint holds no keys and never pays. Give each agent its own small wallet.
+</details>
+
+<details>
+<summary><b>Can I change the dancers, prices, music or venue?</b></summary>
+
+Yes: names and prices are environment variables, and [tutorial 5](docs/tutorials/05-customize-dancers-music-and-venue.md) covers music, routines and the venue. Avatars load at runtime from `CLUB_ASSET_ORIGIN`.
+</details>
+
+<details>
+<summary><b>Is it explicit?</b></summary>
+
+No. Clothed, stylised avatars dance routines such as rumba, hip hop and pole spins. Contributions must keep it that way.
+</details>
+
+<details>
+<summary><b>It does not work. Where do I look?</b></summary>
+
+[docs/troubleshooting.md](docs/troubleshooting.md), then [SUPPORT.md](SUPPORT.md).
+</details>
+
+## Credits and license
+
+Extracted from [three.ws](https://three.ws), where the original club runs on Solana mainnet. Built with [three.js](https://threejs.org), [postprocessing](https://github.com/pmndrs/postprocessing), [@solana/web3.js](https://github.com/solana-foundation/solana-web3.js) and the [x402](https://x402.org) protocol. Venue and audio assets are CC0 or CC BY 4.0 (credited on screen); see [NOTICE](NOTICE) and [docs/assets.md](docs/assets.md). Avatars and animation clips load at runtime from `CLUB_ASSET_ORIGIN` and are not part of this repository.
+
+If the club is useful to you, you can [sponsor the maintainer](https://github.com/sponsors/nirholas).
+
+Code licensed under [Apache-2.0](LICENSE). Contributions welcome: [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY.md).
+
+<sub>Keywords: x402, x402 protocol, HTTP 402 Payment Required, agentic payments, AI agent payments, micropayments, pay-per-request API, USDC, Solana, stablecoin tips, MCP server, Model Context Protocol, Claude, ChatGPT connector, Cursor, Gemini CLI, Grok, A2A agent card, three.js, WebGL, 3D nightclub, browser game, multiplayer, self-hosted, open source, Node.js.</sub>
+
+
+---
+
+<!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/getting-started.md -->
+
+# Getting started
+
+This gets the club running on your machine in demo mode, where tips are free and
+no wallet is needed.
+
+## Requirements
+
+- Node.js 22 or newer (`node -v`)
+- A browser with WebGL 2: any current Chrome, Edge, Firefox or Safari
+
+## Install and run
+
+```sh
+git clone https://github.com/nirholas/x402-strip-club.git
+cd x402-strip-club
+npm install
+npm run dev
+```
+
+Open <http://localhost:5173>. The development server runs the client and the API
+together, in demo mode.
+
+You start in an alley outside the club. Walk to the door (WASD or the arrow
+keys, or the on-screen joystick on a phone), step up to the bouncer and enter.
+Inside, pick a dancer, pick a routine and press **Tip**. The dancer walks out from
+backstage and performs, and the tip shows up in the live feed and on the
+leaderboard.
+
+To skip the alley and the door, open <http://localhost:5173/?express>. (On a
+club in x402 mode with a paid cover, `?express` skips only the alley: the cover
+still has to be paid.)
+Devices without WebGL 2 get a 2D version of the club automatically; add `?lite`
+to the URL to try it.
+
+## Production build
+
+```sh
+npm run build    # builds the client into dist/
+npm start        # serves dist/ and the API on http://localhost:8787
+```
+
+`npm start` runs the same server you would deploy. It reads its settings from
+environment variables ([configuration](configuration.md)); with none set it runs
+in demo mode with an in-memory store.
+
+## Static demo
+
+```sh
+npm run build:static
+```
+
+This writes `dist-static/`, a version of the club with the API built into the
+page. It runs on any static host, under any path, with simulated tips. Open it in
+two tabs and a tip in one plays in the other.
+
+## Connect an AI assistant
+
+Every club serves an MCP endpoint at `/mcp`, and the stdio server works with any
+MCP client:
+
+```sh
+claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=http://localhost:8787 -- node bin/mcp.mjs
+```
+
+Then ask "who is on the leaderboard?" or "tip Ari for a rumba". Setup for other
+clients: [MCP server](mcp.md).
+
+## Next steps
+
+- Take real payments on devnet: [tutorial 2](tutorials/02-accept-real-tips-on-devnet.md)
+- Keep tips across restarts with Postgres: [deploy](deploy.md)
+- Change the dancers and music: [tutorial 5](tutorials/05-customize-dancers-music-and-venue.md)
+
+
+---
+
+<!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/payments-x402.md -->
+
+# Payments with x402
+
+x402 Strip Club sells two things: a cover charge at the door and a dance. Both are
+[x402](https://x402.org) resources. x402 brings back HTTP status `402 Payment
+Required`: a client asks for a resource, the server answers with a price, the
+client pays and asks again with proof of payment.
+
+The club uses x402 version 2 with the `exact` scheme, in USDC on Solana. The club
+server verifies and settles every payment itself. There is no facilitator and no
+third party between the buyer's wallet and your wallet.
+
+## Prices
+
+| Resource | Route | Default | Variable |
+|---|---|---|---|
+| A dance | `GET /api/x402/dance-tip?dancer=1&dance=rumba` | $0.001 | `CLUB_TIP_PRICE` |
+| The cover | `GET /api/x402/club-cover` | $0.01 | `CLUB_COVER_PRICE` (`0` opens the door for free) |
+
+Prices are USDC amounts with up to 6 decimals. On the wire they are integer
+"atomics": $0.001 is `"1000"`.
+
+## The flow
+
+```text
+browser / agent                club server                      Solana
+      │  GET /api/x402/dance-tip     │                              │
+      │─────────────────────────────▶│                              │
+      │  402 + PAYMENT-REQUIRED      │                              │
+      │◀─────────────────────────────│                              │
+      │  build + sign USDC transfer  │                              │
+      │  GET + PAYMENT-SIGNATURE     │                              │
+      │─────────────────────────────▶│ verify offline               │
+      │                              │ simulate ───────────────────▶│
+      │                              │ send + confirm ─────────────▶│
+      │  200 ticket + PAYMENT-RESPONSE                              │
+      │◀─────────────────────────────│ broadcast tip to the room    │
+```
+
+### 1. The price
+
+An unpaid request gets `402` with a `PAYMENT-REQUIRED` header: base64-encoded
+JSON. The body carries the same JSON.
+
+```json
+{
+  "x402Version": 2,
+  "error": "payment_required",
+  "resource": { "url": "https://club.example.com/api/x402/dance-tip?dancer=1&dance=rumba", "description": "…", "mimeType": "application/json" },
+  "accepts": [{
+    "scheme": "exact",
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "amount": "1000",
+    "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+    "payTo": "<CLUB_PAY_TO>",
+    "maxTimeoutSeconds": 60,
+    "extra": { "name": "USDC", "decimals": 6, "selfPay": true }
+  }]
+}
+```
+
+`network` is a CAIP-2 id. The example is devnet; mainnet is
+`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp` with USDC mint
+`EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`.
+
+### 2. The payment
+
+The buyer signs a Solana transaction that does exactly one thing: a USDC
+`TransferChecked` of `amount` from their token account to the token account of
+`payTo`. Compute budget instructions may set a compute limit and priority fee.
+
+Who pays the network fee depends on `extra`:
+
+- **`extra.feePayer` present** (the server has `CLUB_FEE_PAYER_KEY`): the
+  transaction's fee payer is that address. The buyer signs as the transfer
+  authority only and needs no SOL. This is what standard x402 Solana clients
+  such as `@x402/svm` expect.
+- **`extra.selfPay: true`** (no fee payer configured): the buyer is the fee
+  payer and needs a little SOL, about 0.000005 SOL per payment.
+
+The browser checkout asks the server to build the transaction
+(`POST /api/x402-checkout?action=prepare`), has the wallet sign it, and wraps it
+in a payment payload (`action=encode`). Agents can build it themselves; see
+[examples/tip-agent.mjs](../examples/tip-agent.mjs).
+
+Two transactions with identical bytes are the same payment, on chain and to the
+club's replay guard. A client that may pay the same price twice within one
+blockhash (about a minute) should vary something, for example the compute unit
+limit or price; the checkout and the example agent add a small random jitter.
+
+The buyer then repeats the request with header
+`PAYMENT-SIGNATURE: base64(PaymentPayload)` (the legacy `X-PAYMENT` header is
+also accepted):
+
+```json
+{
+  "x402Version": 2,
+  "scheme": "exact",
+  "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+  "resource": { "url": "…" },
+  "accepted": { "…the accept you chose…": "" },
+  "payload": { "transaction": "<base64 serialized transaction>" }
+}
+```
+
+### 3. Verification
+
+Before anything touches the network, the server checks the transaction offline:
+
+- It decodes as a Solana transaction (legacy or v0, without address lookup
+  tables) and every instruction is allowed: `setComputeUnitLimit` and
+  `setComputeUnitPrice` at most once each, at most one idempotent creation of the
+  recipient's token account, and exactly one `TransferChecked` from a plain
+  (non-multisig) wallet.
+- The transfer moves the configured mint, to the associated token account of
+  `CLUB_PAY_TO`, for exactly the price, with 6 decimals. Token and Token-2022
+  programs are both recognised.
+- Compute budget settings are under the caps (at most 200,000 compute units and
+  50,000 micro-lamports per unit), so a buyer cannot burn a sponsor's SOL on
+  priority fees. When the club sponsors fees (`CLUB_FEE_PAYER_KEY`), a
+  transaction that sets a unit price must also set a unit limit; otherwise the
+  network's default limit would raise the most the sponsor can pay
+  (`compute_budget_exceeded`). The club's checkout and the MCP server always set both.
+- The buyer's Ed25519 signature is valid.
+- When the server sponsors the fee, its fee payer appears in no instruction, so
+  the transaction cannot spend the sponsor's own funds.
+- The payload's network and accepted requirements match what the server
+  currently charges.
+- The transaction signature has never been seen before. It is reserved in the
+  store before sending, so two concurrent submissions of the same payment
+  cannot both succeed.
+
+### 4. Settlement
+
+The server simulates the transaction, sends it, re-sends it every two seconds
+and waits for `confirmed` status until the blockhash expires (at most 60
+seconds). Only then does it record the payment and return the resource. If
+anything fails, the buyer gets `402` (or `503` when the problem is on the
+server's side) with a reason code, a `message` and a fresh `PAYMENT-REQUIRED`
+header, and nothing is recorded as a tip.
+
+A payment that failed simulation was never sent; the same signed transaction can
+be retried, for example after topping up. A payment that was sent but not seen
+confirmed in time (`settlement_timeout`) may still land: repeat the same request
+with the same `PAYMENT-SIGNATURE` and the server checks the chain again, returning
+the resource if it landed or closing the payment if its blockhash expired.
+
+Failure bodies carry `retrySamePayment: true` when the right move is to resend
+the same `PAYMENT-SIGNATURE` to learn the outcome (a `settlement_timeout` after
+the transaction was sent, or `replayed` for a payment that is still settling).
+Without it, sign a new payment only after reading the fresh `402`. A payment the
+server reserved but never finished (a crash mid-settlement) is picked up again
+on retry once it is older than the settle timeout plus 60 seconds.
+
+When the club sponsors fees (`CLUB_FEE_PAYER_KEY`), it settles one payment at a
+time per paying wallet: a second payment from the same wallet while one is in
+flight gets `429 payment_in_progress` with `Retry-After: 2`. This stops a buyer
+from making the sponsor pay fees for many transactions that cannot all succeed.
+If a wallet's payments still fail on chain 5 times within an hour, the club stops
+sponsoring that wallet for the rest of the hour (`429 sponsor_refused`,
+`Retry-After: 600`).
+
+Payments that timed out and were never retried are checked in the background
+every minute. Ones that can no longer land are closed. Ones that landed stay
+collectable: the buyer's retry with the same payment header still delivers the
+resource. Each is counted once in `payments_uncollected_total` on `/metrics`
+and logged as a warning, so the operator sees paid but undelivered resources.
+
+### 5. The receipt
+
+The `200` response carries the resource (the dance ticket or the door pass) and a
+`PAYMENT-RESPONSE` header (also sent as `X-PAYMENT-RESPONSE`):
+
+```json
+{ "success": true, "transaction": "<signature>", "network": "solana:…", "payer": "<buyer address>" }
+```
+
+The tip is written to the store and broadcast to everyone in the room.
+
+## Error codes
+
+| Code | Status | Meaning |
+|---|---|---|
+| `payment_required` | 402 | No payment was sent |
+| `invalid_payload` | 402 | The header is not valid base64 JSON, the envelope is not x402 v2 `exact`, or the transaction does not decode |
+| `wrong_network` | 402 | The payment is for another network |
+| `wrong_asset` | 402 | The transfer is not the configured USDC mint |
+| `wrong_recipient` | 402 | The transfer does not go to the token account of `CLUB_PAY_TO` |
+| `wrong_amount` | 402 | The amount (or decimals) is not exactly the price of this resource |
+| `disallowed_instruction` | 402 | The transaction does something besides paying, or uses address lookup tables |
+| `compute_budget_exceeded` | 402 | The compute unit limit or price is above the cap, or (sponsored mode) a unit price is set without a unit limit |
+| `bad_signature` | 402 | A required signature is missing or invalid, or the signer set is wrong |
+| `fee_payer_misuse` | 402 | The fee payer is not the one the `402` asked for, or the sponsored fee payer is used by an instruction |
+| `replayed` | 402 | This transaction was already used, is on chain but was never settled by this club (sign a new payment), or is being settled right now (`retrySamePayment: true`) |
+| `insufficient_funds` | 402 | Not enough USDC in the paying token account |
+| `insufficient_sol` | 402 | A self-paying buyer has no SOL for the network fee |
+| `simulation_failed` | 402 | The network rejected the transaction in simulation (often: the buyer has no USDC token account) |
+| `blockhash_expired` | 402 | The transaction's blockhash expired before it was sent; sign a new one |
+| `settlement_failed` | 402 | The transaction landed on chain but failed |
+| `settlement_timeout` | 402 | The transaction was not seen confirmed in time. It may still land: resend the same payment once (`retrySamePayment: true`). If its blockhash expired it can no longer land; then pay again |
+| `payment_in_progress` | 429 | Sponsored mode only: another payment from this wallet is still settling. Retry after `Retry-After` seconds |
+| `sponsor_refused` | 429 | Sponsored mode only: this wallet's payments failed on chain 5 times in the last hour, so the club does not sponsor its fees for now. Check its USDC balance; retry after `Retry-After` (600 s) |
+| `fee_sponsor_unavailable` | 503 | The server's fee payer is out of SOL; nothing was charged |
+| `rpc_unavailable` | 503 | The server could not reach its Solana RPC; nothing was sent |
+
+## The door
+
+`/api/x402/club-cover` works like a tip. After settlement the bouncer checks the
+paying wallet against the ban list and counts its earlier tips to pick a tier:
+newcomer (no tips), regular (1 to 9) or VIP (10 or more). The ban check runs
+after verification and before settlement, so a banned wallet gets
+`admitted: false` and is not charged. A pass is valid for six hours and
+the browser remembers it, so a reload does not charge again.
+
+With `CLUB_COVER_PRICE=0` the door is free: the route returns a pass with
+`free: true` and no payment.
+
+## Demo mode
+
+With `CLUB_PAYMENTS=demo` (the default) every paid route answers `200` straight
+away with `demo: true`, no payer and no transaction. Tickets still carry the
+configured price in `amountAtomics`, so the demo leaderboard shows what the
+evening would have earned. Nothing touches Solana. The static demo
+build behaves the same way inside the browser.
+
+## Going live on mainnet
+
+1. Use a wallet you control for `CLUB_PAY_TO` and make sure its USDC token
+   account exists: receive any amount of USDC once, or create the account in
+   your wallet.
+2. Set `SOLANA_RPC_URL` to your own RPC endpoint. Public endpoints rate-limit
+   sending and confirming.
+3. Optional: fund a separate fee-payer wallet with a little SOL and point
+   `CLUB_FEE_PAYER_KEY` at its keypair file.
+4. Use Postgres (`DATABASE_URL`) so the replay guard and the ledger survive
+   restarts.
+5. Test the whole flow on devnet first: [tutorial 2](tutorials/02-accept-real-tips-on-devnet.md).
+
+
+---
+
+<!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/api.md -->
+
+# API reference
+
+<!-- description: Every HTTP route of an x402 Strip Club server: the paid x402 routes, checkout helpers, the live room (tips, SSE stream, leaderboard), discovery, admin and rate limits. -->
+
+All routes return JSON unless noted. Errors look like this:
+
+```json
+{ "ok": false, "error": "unknown_dance", "message": "Unknown dance \"tango\". Pick one of: hiphop, rumba, …" }
+```
+
+Every `/api/*` route sends `Access-Control-Allow-Origin: *` and exposes the
+`PAYMENT-REQUIRED`, `PAYMENT-RESPONSE` and `X-PAYMENT-RESPONSE` headers, so you
+can call the club from any origin.
+
+The examples below use `localhost:8787` (`npm start`); put your club's URL
+instead. `tests/docs/curl-examples.test.js` runs every one of them against a
+demo club and an x402 club.
+
+## Paid routes
+
+Paid routes follow the x402 flow described in [payments-x402.md](payments-x402.md).
+In demo mode they answer directly.
+
+### `GET /api/x402/dance-tip`
+
+Books one routine.
+
+| Query | Values |
+|---|---|
+| `dancer` | `1`, `2` or `3` |
+| `dance` | `hiphop`, `rumba`, `silly`, `thriller`, `capoeira`, `offabean`, `twerk`, `spin`, `climb`, `combo` |
+
+```sh
+curl -si "localhost:8787/api/x402/dance-tip?dancer=1&dance=spin"   # x402 mode: 402 + PAYMENT-REQUIRED (the price); demo mode: 200 ticket
+curl -s -H "PAYMENT-SIGNATURE: $PAYMENT" "localhost:8787/api/x402/dance-tip?dancer=1&dance=spin"   # 200 ticket
+```
+
+`$PAYMENT` is the base64 `PaymentPayload` described in
+[payments-x402.md](payments-x402.md); `examples/tip-agent.mjs` builds it.
+
+Response, a ticket:
+
+```json
+{
+  "ok": true,
+  "ticketId": "a3f3d6c2-1f1b-4f10-9b6c-1b1f5e0c9c34",
+  "dancer": "1",
+  "dance": "spin",
+  "clip": "capoeira",
+  "label": "Spin",
+  "loop": false,
+  "durationSec": 10,
+  "track": "pole",
+  "sequence": [{ "clip": "capoeira", "durationSec": 6 }, { "clip": "dance", "durationSec": 4 }],
+  "startsAt": "2026-12-14T18:42:09.000Z",
+  "endsAt": "2026-12-14T18:42:19.000Z",
+  "payer": "<buyer address>",
+  "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+  "amountAtomics": "1000",
+  "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+  "transaction": "<signature>"
+}
+```
+
+`pole: true` marks pole routines, `sequence` lists the steps of chained routines
+and `demo: true` marks simulated tips.
+
+### `GET /api/x402/club-cover`
+
+Pays the cover and returns a door pass.
+
+```sh
+curl -si localhost:8787/api/x402/club-cover   # x402 mode: 402 + PAYMENT-REQUIRED; demo mode: 200 door pass
+```
+
+```json
+{
+  "ok": true,
+  "admitted": true,
+  "banned": false,
+  "reason": null,
+  "tier": "regular",
+  "visits": 4,
+  "passId": "…",
+  "issuedAt": "2026-12-14T18:42:09.000Z",
+  "expiresAt": "2026-12-15T00:42:09.000Z",
+  "payer": "<buyer address>",
+  "network": "solana:…",
+  "amountAtomics": "10000",
+  "asset": "…",
+  "transaction": "<signature>"
+}
+```
+
+`tier` is `newcomer`, `regular`, `vip` or `banned`. A free door adds `free: true`.
+A banned wallet gets `admitted: false` and `transaction: null`: the bouncer checks
+the ban list before settling, so a banned wallet is never charged.
+
+## Checkout helpers
+
+Used by the browser checkout. Agents that can build Solana transactions do not
+need them.
+
+### `POST /api/x402-checkout?action=prepare`
+
+Body: `{ "accept": <one entry of accepts>, "buyer": "<wallet address>" }`
+
+Returns an unsigned transaction for the buyer's wallet to sign:
+
+```json
+{ "tx_base64": "…", "self_pay": true, "fee_payer": "<address>", "network": "solana:…", "blockhash": "…", "lastValidBlockHeight": 123456 }
+```
+
+`accept` must be one of the club's current accepts (`400 invalid_accept`
+otherwise), so the route cannot be used to build arbitrary transactions. Each
+call returns a unique transaction (the compute budget is jittered), so two
+identical tips in the same second are two payments, not one. In demo mode the
+route answers `409 payments_disabled`.
+
+### `POST /api/x402-checkout?action=encode`
+
+Body: `{ "accept": …, "signed_tx_base64": "…", "resource_url": "…" }`
+
+Returns `{ "x_payment": "<base64 PaymentPayload>" }`, the value for the
+`PAYMENT-SIGNATURE` header. The signed transaction is verified first, so a wrong
+signature or a modified transfer fails here with the same reason codes as the
+paid route (`bad_signature`, `wrong_amount`, ...) and status `400`.
+
+### `POST /api/solana-rpc`
+
+A JSON-RPC proxy to the server's RPC, limited to the read methods the checkout
+needs (`getLatestBlockhash`, `getBalance`, `getTokenAccountBalance`,
+`getTokenAccountsByOwner`, `getAccountInfo`, `getSignatureStatuses`,
+`getMinimumBalanceForRentExemption`) and rate limited. Batches of up to 10
+calls are accepted. Other methods get JSON-RPC error `-32601`; an unreachable
+upstream RPC answers `502`.
+
+```sh
+curl -s localhost:8787/api/solana-rpc -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"getLatestBlockhash"}'
+```
+
+## The room
+
+### `GET /api/club/config`
+
+What the browser needs to render prices and take payments:
+
+```sh
+curl -s localhost:8787/api/club/config
+```
+
+```json
+{
+  "name": "x402 Strip Club",
+  "payments": "x402",
+  "network": "devnet",
+  "caip2": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+  "payTo": "…",
+  "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+  "decimals": 6,
+  "prices": { "tip": "1000", "cover": "10000" },
+  "feeSponsored": false,
+  "dancers": [{ "id": "1", "name": "Nyx" }, { "id": "2", "name": "Ari" }, { "id": "3", "name": "Sable" }],
+  "styles": [{ "key": "twerk", "label": "Pole Twerk", "durationSec": 12, "track": "pole", "pole": true }],
+  "assetOrigin": "https://three.ws",
+  "rpcProxy": "/api/solana-rpc",
+  "static": false
+}
+```
+
+### `GET /api/club/tips`
+
+Recent tips, newest first. Query: `limit` (1 to 100, default 20), `dancer`.
+
+```sh
+curl -s "localhost:8787/api/club/tips?limit=5&dancer=2"
+```
+
+```json
+{ "tips": [{ "ticket_id": "…", "dancer": "2", "dance": "rumba", "label": "Rumba", "clip": "rumba",
+            "payer": "…", "agent": false, "amount_atomics": "1000", "asset": "<USDC mint>",
+            "network": "solana:…", "transaction": "…",
+            "started_at": "…", "ends_at": "…", "created_at": "…", "demo": false,
+            "durationSec": 14, "track": "rumba" }] }
+```
+
+`clip` is the animation clip the dancer plays and `asset` the token mint that was
+paid. `agent` is `true` for a tip that came from an AI agent, and the
+leaderboard's `agent_tip_count` counts them. A tip is an agent tip when either
+
+- it came through this club's own MCP endpoint (`tip_dancer` on `/mcp`). Those
+  calls reach the API over loopback with a per-process secret, so this cannot
+  be faked from outside; or
+- the request's `User-Agent` contains `x402-strip-club-mcp` (the stdio MCP
+  server, `x402-strip-club-mcp`) or `x402-strip-club-agent`
+  (`examples/tip-agent.mjs`). This is self-declared: any client can send it,
+  so treat it as a label, not proof. Agents built on other x402 clients can
+  add the token to be counted.
+
+Everything else (the browser checkout, curl, other clients) is `false`. Tips
+recorded before migration `003` are `false`. The in-page API of the static
+demo (`dist-static/`) only serves the page itself, so it always reports
+`false` / `0`.
+
+### `GET /api/club/tips/stream`
+
+Server-Sent Events. Events:
+
+```sh
+curl -sN localhost:8787/api/club/tips/stream
+```
+
+| Event | Data |
+|---|---|
+| `hello` | `{ "ts": 1765737729000 }` on connect |
+| `tip` | A tip row, as in `/api/club/tips` |
+| `presence` | `{ "count": 12 }` when the number of viewers changes |
+
+A `:hb` comment every 15 seconds keeps proxies from closing the connection. A
+client that stops reading is disconnected once more than 256 KiB is waiting to
+be sent; `EventSource` reconnects on its own.
+Browsers reconnect automatically.
+
+### `GET /api/club/leaderboard`
+
+Query: `window` = `hour`, `day`, `week` or `all` (default `all`). One row per
+dancer, highest total first.
+
+```sh
+curl -s "localhost:8787/api/club/leaderboard?window=day"
+```
+
+```json
+{ "window": "day", "rows": [{ "dancer": "2", "display_name": "Ari", "total_atomics": "5000", "tip_count": 5, "agent_tip_count": 0, "unpaid_atomics": "0" }] }
+```
+
+### `POST /api/club/presence`
+
+Body: `{ "session": "<random id per tab>" }`. Returns `{ "count": 12, "counted": true }`.
+Tabs send this every 15 seconds; a tab that stops is dropped after 30 seconds.
+`counted: false` means the per-address or global cap was reached.
+
+```sh
+curl -s localhost:8787/api/club/presence -H 'content-type: application/json' -d '{"session":"tab-4f9c2a1b"}'
+```
+
+## Discovery and operations
+
+| Route | Returns |
+|---|---|
+| `GET /api/health` | `{ "ok": true, "payments": "x402", "network": "devnet", "store": "postgres", "version": "1.0.0" }` |
+| `GET /.well-known/x402` | The paid resources and their current `accepts`, for x402 clients and agent directories |
+| `GET /openapi.json` | OpenAPI 3.1 description of the API |
+| `GET /llms.txt` | A plain-text guide for language models |
+| `GET /metrics` | Prometheus metrics: tips, settled and failed payments by reason, landed-but-uncollected payments, SSE clients, viewers, CSP reports by directive, requests by route and status. Needs `Authorization: Bearer <CLUB_METRICS_TOKEN>` when that is set |
+| `POST /api/csp-report` | Where browsers send Content-Security-Policy violation reports (`application/csp-report` or `application/reports+json`, up to 16 KiB). Answers `204`. See `CLUB_CSP` in [configuration](configuration.md#content-security-policy) |
+
+```sh
+curl -s localhost:8787/api/health
+curl -s localhost:8787/.well-known/x402
+curl -s localhost:8787/openapi.json
+curl -s localhost:8787/llms.txt
+curl -s -H "Authorization: Bearer $CLUB_METRICS_TOKEN" localhost:8787/metrics
+curl -s -o /dev/null -w '%{http_code}\n' localhost:8787/api/csp-report -H 'content-type: application/csp-report' -d '{"csp-report":{"effective-directive":"img-src","blocked-uri":"https://example.com/a.png"}}'
+```
+
+## Admin
+
+Enabled when `CLUB_ADMIN_TOKEN` is set. Send `Authorization: Bearer <token>`.
+
+| Route | Effect |
+|---|---|
+| `GET /api/admin/bans` | List bans |
+| `POST /api/admin/bans` | Body `{ "wallet": "…", "reason": "…" }`. Bans a wallet at the door |
+| `DELETE /api/admin/bans?wallet=…` | Lifts a ban |
+
+```sh
+curl -s -H "Authorization: Bearer $CLUB_ADMIN_TOKEN" localhost:8787/api/admin/bans
+curl -s -H "Authorization: Bearer $CLUB_ADMIN_TOKEN" -H 'content-type: application/json' \
+  -d '{"wallet":"<address>","reason":"spam"}' localhost:8787/api/admin/bans
+curl -s -X DELETE -H "Authorization: Bearer $CLUB_ADMIN_TOKEN" "localhost:8787/api/admin/bans?wallet=<address>"
+```
+
+Without `CLUB_ADMIN_TOKEN` the routes answer `404`; a wrong token gets `401`.
+
+## Rate limits
+
+Requests are limited per client IP with token buckets. Over the limit you get
+`429` with `Retry-After`. Set `CLUB_TRUST_PROXY=1` behind a reverse proxy, or
+every visitor shares the proxy's address. IPv6 clients are counted per `/64`
+network, since one host usually controls a whole `/64`.
+
+`POST /api/solana-rpc` spends one token of its `rpc` bucket per call in a batch
+(burst 60, refilling 5 per second), so a batch of ten costs ten.
+
+
+---
+
+<!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/mcp.md -->
+
+# MCP server
+
+<!-- description: The x402 Strip Club MCP server: eight tools, stdio and Streamable HTTP transports, spend caps, and setup for Claude, ChatGPT, Cursor, VS Code, Gemini CLI and Grok. -->
+
+The club speaks the [Model Context Protocol](https://modelcontextprotocol.io), so
+Claude, ChatGPT, Cursor, VS Code, Gemini, Grok and any other MCP client can read
+the room and tip dancers. There are two transports over one set of tools:
+
+| | `x402-strip-club-mcp` (stdio) | `https://<club>/mcp` (Streamable HTTP) |
+|---|---|---|
+| Runs | On your machine, launched by the client | Inside every club server |
+| Talks to | Any club (`--url`) | The club it runs in |
+| Pays real USDC | Yes, from an agent wallet you configure, within spend caps | Never: it holds no keys and returns the x402 requirements |
+| Demo-mode tips | Yes | Yes |
+| Good for | Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Gemini CLI | claude.ai, ChatGPT, OpenAI and xAI APIs, hosted agents |
+
+Both implement MCP protocol versions `2025-11-25`, `2025-06-18`, `2025-03-26` and
+`2024-11-05`, written without an SDK (plain JSON-RPC 2.0) so the server has no
+extra dependencies.
+
+## Tools
+
+| Tool | Read-only | What it does |
+|---|---|---|
+| `club_info` | yes | Mode (demo or x402), network, prices, payTo, dancers, watch URL. Falls back to probing the 402 on hosts without `/api/club/config` (three.ws) |
+| `list_dancers` | yes | Dancer ids and names |
+| `list_dances` | yes | Routine keys, labels, lengths, kind (free-floor, pole, routine) |
+| `recent_tips` | yes | Latest tips: dancer, routine, payer, amount, transaction |
+| `leaderboard` | yes | Totals per dancer for `hour`, `day`, `week` or `all` |
+| `get_payment_requirements` | yes | The x402 `PaymentRequired` for a tip or the cover, without paying. In demo mode it reports "free" and sends nothing, so it never books a dance by accident |
+| `tip_dancer` | no | `dancer`, `dance`, optional `max_usdc` and `expected_usdc`. Demo: books for free. x402: pays if a wallet is configured, else returns the requirements. With `expected_usdc` (the price the user approved, e.g. `"0.001"`) it refuses before signing if the club now asks any other amount; without it, it never pays more than the last `get_payment_requirements` quote for the same tip in this session |
+| `pay_cover` | no | Optional `max_usdc` and `expected_usdc` (as for `tip_dancer`). Pays the cover and returns a door pass (tier, expiry) |
+
+Every result has a short text summary and `structuredContent` (JSON). The read-only
+tools carry `readOnlyHint: true`; the paying tools carry `destructiveHint: true`
+so clients ask before running them.
+
+Resources: `x402-strip-club://docs/llms.txt`, `.../docs/api.md`,
+`.../docs/payments-x402.md`, `.../docs/mcp.md` and `x402-strip-club://club/info`
+(live JSON). Prompts: `tip-a-dancer` (quote, ask, tip, report) and `club-report`
+(read-only summary).
+
+## The stdio server
+
+```sh
+npx -y -p x402-strip-club x402-strip-club-mcp --help
+```
+
+Once the package is on npm, `npx -y x402-strip-club-mcp` works too. From a clone,
+`node bin/mcp.mjs`.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `--url` / `X402_STRIP_CLUB_URL` | see below | The club to talk to |
+| `X402_STRIP_CLUB_KEYPAIR` | none | Path to a Solana CLI keypair JSON for the agent wallet |
+| `SOLANA_PRIVATE_KEY` | none | Alternative: base58 secret key (or a JSON byte array) |
+| `X402_STRIP_CLUB_MAX_USDC` | `0.01` | Most it will pay in one call |
+| `X402_STRIP_CLUB_SESSION_MAX_USDC` | `0.05` | Most it will pay while the process lives |
+| `X402_STRIP_CLUB_RPC_URL` / `SOLANA_RPC_URL` | network's public RPC | Used only to fetch a recent blockhash when paying |
+
+Which club, when no URL is given: `http://localhost:8787` if a club answers
+`/api/health` there within 0.8 s at startup, otherwise `https://three.ws`, the
+original club, which takes **real USDC on Solana mainnet**. With no wallet
+configured nothing can be paid, so the fallback is safe to explore.
+
+When it pays, it builds the transaction itself (compute budget plus one USDC
+`TransferChecked`, fee payer from `extra.feePayer` or the agent), signs it with
+the agent key and sends it as `PAYMENT-SIGNATURE`. It pays only Circle USDC
+(the exact mainnet or devnet mint, 6 decimals): a payment option that is merely
+labelled "USDC" with another mint is ignored. The spend is reserved before
+signing, so caps hold even with parallel calls. Once the signed transaction has
+been handed to the club it counts against the caps even if the club then refuses
+it, because the club holds a transaction it could still land; the refusal
+message says so.
+
+`tip_dancer` and `pay_cover` never sign a second payment for an outcome they do
+not know yet. When the club answers with `retrySamePayment`, with `429
+payment_in_progress` (waiting `Retry-After`, at most 10 s), or the connection
+drops, they resend the **same** signed payment up to 3 times within the call. If
+the outcome is still unknown, the result is
+`{ "ok": false, "paid": "unknown", "status": "pending" }` with the instruction not
+to sign a new payment: calling the tool again with the same arguments within two
+minutes resends that same payment (it is kept per resource URL for 120 s, for the
+same price only). `examples/tip-agent.mjs` does the same (up to 6 resends) and
+exits with code 1 and "do not pay again" if the outcome is still unknown.
+
+Logs go to stderr; stdout carries only JSON-RPC.
+
+## The remote endpoint
+
+Every club server answers MCP at `/mcp`: stateless, JSON responses (no SSE),
+batches of at most 20 messages (a larger batch gets `400`, "Invalid Request: a
+batch holds at most 20 messages"), run 4 at a time. Each tool call counts
+against the calling client's own rate limits, as if it had called the HTTP API
+directly. `GET` returns 405, `DELETE` returns 200 (there are no sessions).
+Inside the server the tools call the club over the loopback address, never the
+`Host` header, so a forged host cannot make the server fetch other sites.
+
+```sh
+curl -s localhost:8787/mcp -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"leaderboard","arguments":{"window":"day"}}}'
+```
+
+Hosted clients (claude.ai, ChatGPT, OpenAI and xAI APIs) need the club on public
+HTTPS. Set `CLUB_PUBLIC_URL` so links in results use your domain. Without it the
+club builds links from the `Host` header (a malformed one falls back to
+`localhost`), and discovery documents vary by `Host`.
+
+## Client setup
+
+Replace `https://your-club.example.com` with your club. The stdio command is the
+same everywhere:
+
+```sh
+npx -y -p x402-strip-club x402-strip-club-mcp
+```
+
+### Claude Code
+
+```sh
+claude mcp add x402-strip-club -- npx -y -p x402-strip-club x402-strip-club-mcp
+claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p x402-strip-club x402-strip-club-mcp
+claude mcp add --transport http x402-strip-club https://your-club.example.com/mcp
+```
+
+Plugin with the MCP server and the agent skill:
+
+```text
+/plugin marketplace add nirholas/x402-strip-club
+/plugin install x402-strip-club@x402-strip-club
+```
+
+The plugin runs `bin/mcp.mjs` from the plugin folder. Reading and demo tips work
+immediately; paying needs `@solana/web3.js`, so for a paying agent use the `npx`
+command above. A clone of this repository registers the server for Claude Code
+through [.mcp.json](../.mcp.json).
+
+### Claude Desktop
+
+`claude_desktop_config.json` (Settings → Developer → Edit Config):
+
+```json
+{
+  "mcpServers": {
+    "x402-strip-club": {
+      "command": "npx",
+      "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"],
+      "env": { "X402_STRIP_CLUB_URL": "http://localhost:8787" }
+    }
+  }
+}
+```
+
+### claude.ai
+
+Settings → Connectors → Add custom connector. URL
+`https://your-club.example.com/mcp`, no authentication.
+
+### ChatGPT
+
+Settings → Apps & Connectors → Advanced settings → Developer mode on. Create a
+connector with MCP server URL `https://your-club.example.com/mcp` and
+"No authentication". Enable it in a chat from the tools menu.
+
+### Cursor
+
+[Add to Cursor](https://cursor.com/en/install-mcp?name=x402-strip-club&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi1wIiwieDQwMi1zdHJpcC1jbHViIiwieDQwMi1zdHJpcC1jbHViLW1jcCJdfQ==),
+or `~/.cursor/mcp.json`:
+
+```json
+{ "mcpServers": { "x402-strip-club": { "command": "npx", "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"] } } }
+```
+
+Remote: `{ "mcpServers": { "x402-strip-club": { "url": "https://your-club.example.com/mcp" } } }`.
+This repository ships [.cursor/mcp.json](../.cursor/mcp.json) for working on it.
+
+### VS Code
+
+```sh
+code --add-mcp '{"name":"x402-strip-club","command":"npx","args":["-y","-p","x402-strip-club","x402-strip-club-mcp"]}'
+```
+
+Or `.vscode/mcp.json` (this repository has [one](../.vscode/mcp.json)):
+
+```json
+{ "servers": { "x402-strip-club": { "type": "http", "url": "https://your-club.example.com/mcp" } } }
+```
+
+### Windsurf
+
+`~/.codeium/windsurf/mcp_config.json`: the same `mcpServers` block as Cursor; for
+remote use `"serverUrl": "https://your-club.example.com/mcp"`.
+
+### Gemini CLI
+
+```sh
+gemini extensions install https://github.com/nirholas/x402-strip-club
+gemini mcp add x402-strip-club npx -y -p x402-strip-club x402-strip-club-mcp
+```
+
+The extension ([gemini-extension.json](../gemini-extension.json)) runs `bin/mcp.mjs`
+and loads the agent skill as context. Remote, in `~/.gemini/settings.json`:
+`{ "mcpServers": { "x402-strip-club": { "httpUrl": "https://your-club.example.com/mcp" } } }`.
+
+### Grok (xAI API)
+
+```sh
+curl https://api.x.ai/v1/responses \
+  -H "Authorization: Bearer $XAI_API_KEY" -H "Content-Type: application/json" \
+  -d '{"model":"grok-4","input":"Who is the top dancer today?","tools":[{"type":"mcp","server_label":"x402_strip_club","server_url":"https://your-club.example.com/mcp"}]}'
+```
+
+### OpenAI Responses API
+
+```sh
+curl https://api.openai.com/v1/responses \
+  -H "Authorization: Bearer $OPENAI_API_KEY" -H "Content-Type: application/json" \
+  -d '{"model":"gpt-5","input":"Quote a spin for dancer 2.","tools":[{"type":"mcp","server_label":"x402_strip_club","server_url":"https://your-club.example.com/mcp","require_approval":{"never":{"tool_names":["club_info","list_dancers","list_dances","recent_tips","leaderboard","get_payment_requirements"]}}}]}'
+```
+
+### MCP Inspector
+
+```sh
+npx @modelcontextprotocol/inspector node bin/mcp.mjs --url http://localhost:8787
+```
+
+## Registries and directories
+
+- **MCP Registry**: [server.json](../server.json) describes the npm package as
+  `io.github.nirholas/x402-strip-club` (`package.json` carries the matching
+  `mcpName`). After `npm publish`, publish it with `mcp-publisher publish`. A
+  hosted club can add a `remotes` entry:
+  `"remotes": [{ "type": "streamable-http", "url": "https://your-club.example.com/mcp" }]`.
+- **Smithery**: [smithery.yaml](../smithery.yaml) builds the Docker image and
+  serves `/mcp` from a demo-mode club.
+- **Server cards**: every club serves `/.well-known/mcp/server-card.json` and
+  `/.well-known/mcp.json`, plus `/.well-known/agent-card.json` for A2A
+  directories and `/.well-known/x402` for x402 directories.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `paid: "unknown"`, `status: "pending"` | The payment was sent but not seen confirmed. Do not pay again: call the same tool with the same arguments within two minutes to resend the same payment, or check `recent_tips` |
+| `payment_required` from `tip_dancer` | Nothing was paid: no wallet is configured, or you are on the remote endpoint. Set `X402_STRIP_CLUB_KEYPAIR` on the stdio server |
+| `spend_cap` | The price or the session total is above the caps. Refused payments that were already handed to the club count too. Raise `X402_STRIP_CLUB_MAX_USDC` / `X402_STRIP_CLUB_SESSION_MAX_USDC` deliberately |
+| `price_changed` | The club now asks a different amount than the `expected_usdc` you passed, or more than `get_payment_requirements` quoted for this resource in this session. Nothing was signed or paid: quote again and ask the user before paying the new price |
+| `insufficient_funds` | The agent wallet needs USDC, and a little SOL when the club does not sponsor fees |
+| `Paying needs @solana/web3.js` | You ran `bin/mcp.mjs` from a folder without `node_modules`. Use the `npx` command or `npm install` |
+| The client shows no tools | Run the command in a terminal: it should wait silently on stdin. `--help` prints options; logs go to stderr |
+| Wrong club | Pass `--url` or `X402_STRIP_CLUB_URL`; the startup log line on stderr names the club |
+
+
+---
+
+<!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/agents.md -->
+
+# AI agents
+
+x402 was designed for software that pays: ask for a resource, read the price,
+pay, get the resource, all over HTTP with no account and no API key. A tip at the
+club is the smallest useful example of that, and anything that sees the stage
+sees the result. This page is for people building or running agents against a
+club.
+
+## Three ways in
+
+1. **MCP.** Connect the [MCP server](mcp.md) and the model gets tools such as
+   `get_payment_requirements` and `tip_dancer`. Best for chat assistants and IDEs.
+2. **Plain x402.** Any HTTP client that can sign a Solana transaction:
+   `GET` the paid route, read the `402`, pay, `GET` again with
+   `PAYMENT-SIGNATURE`. Best for scripts and agent frameworks with x402 support.
+   [examples/tip-agent.mjs](../examples/tip-agent.mjs) is a complete, short
+   implementation with no dependency on this server's helper routes.
+3. **Agent skill.** [skills/x402-strip-club/SKILL.md](../skills/x402-strip-club/SKILL.md)
+   teaches an agent the flow and the spending rules. Claude Code loads it through
+   the plugin (`/plugin install x402-strip-club@x402-strip-club`) or from
+   `.claude/skills/`; other agents can read it as plain Markdown.
+
+## Discovery
+
+A club describes itself, so an agent needs nothing but its URL:
+
+| Document | For |
+|---|---|
+| `/.well-known/x402` | x402 clients and directories: paid resources with live `accepts` (also as Bazaar-style `items`) |
+| `/openapi.json` | OpenAPI 3.1 of every route; paid routes carry an `x-402` block |
+| `/llms.txt`, `/llms-full.txt` | Language models ([llmstxt.org](https://llmstxt.org) format) |
+| `/.well-known/mcp/server-card.json`, `/.well-known/mcp.json` | MCP clients and registries: transport URL, tools, install snippets |
+| `/.well-known/agent-card.json` | A2A directories: skills and examples. Messaging is over MCP or HTTP; the A2A message endpoints are not implemented |
+| `/.well-known/ai-plugin.json` | Legacy plugin manifest pointing at the OpenAPI document |
+| `/robots.txt`, `/sitemap.xml` | Crawlers. AI crawlers are explicitly allowed |
+
+The static project site (`npm run build:site`) serves static copies (its demo is free, so its
+`/.well-known/x402` lists no paid resources and points at self-hosting).
+
+## Paying the 402
+
+```text
+GET /api/x402/dance-tip?dancer=1&dance=rumba
+→ 402, PAYMENT-REQUIRED: base64({ x402Version: 2, resource, accepts: [{ scheme: "exact", network, amount, asset, payTo, extra }] })
+
+build: v0 transaction, fee payer = extra.feePayer ?? you
+       ComputeBudget setComputeUnitLimit / setComputeUnitPrice (optional)
+       TransferChecked(your USDC ATA → ATA(payTo, asset), amount, 6 decimals, authority = you)
+sign:  with your key (the club co-signs as fee payer when it sponsors)
+
+GET /api/x402/dance-tip?dancer=1&dance=rumba
+    PAYMENT-SIGNATURE: base64({ x402Version: 2, scheme: "exact", network, resource: { url }, accepted, payload: { transaction } })
+→ 200 ticket, PAYMENT-RESPONSE: base64({ success, transaction, network, payer })
+```
+
+Anything else in the transaction is refused (`disallowed_instruction`), as is a
+different amount, mint or recipient, a reused transaction (`replayed`) or a
+network mismatch. The verification rules are in
+[payments-x402.md](payments-x402.md).
+
+Clubs that set `CLUB_FEE_PAYER_KEY` name a fee payer in `extra.feePayer`, so the
+agent needs only USDC; this is what standard `@x402/svm` clients expect. Without
+it (`extra.selfPay: true`), the agent pays the network fee (about 0.000005 SOL).
+
+## Safety
+
+- **One wallet per agent**, funded with only what it may spend. Never give an
+  agent the club's `CLUB_PAY_TO` or fee-payer key.
+- **Quote, then ask.** The `402` is the price. An agent should show the amount,
+  token and network and get approval before paying real money.
+- **Caps.** The stdio MCP server refuses more than `X402_STRIP_CLUB_MAX_USDC`
+  per call (0.01) and `X402_STRIP_CLUB_SESSION_MAX_USDC` per session (0.05). The
+  example script has `--max-usdc`.
+- **Remote endpoints hold no keys.** `https://<club>/mcp` cannot pay; it returns
+  the requirements for the caller to pay.
+- **Payments are final.** There are no on-chain refunds. Never sign a second
+  payment because the first looks stuck: when a refusal carries
+  `retrySamePayment: true`, resend the same `PAYMENT-SIGNATURE` once; on
+  `payment_in_progress` (429), wait `Retry-After` and resend. After any other
+  ambiguous failure, read `recent_tips` before paying again.
+- **Test on devnet** first: [tutorial 2](tutorials/02-accept-real-tips-on-devnet.md),
+  then [tutorial 3](tutorials/03-tip-from-an-ai-agent.md).
+
+## Watching agents
+
+Tips paid by agents show up like any other in the feed and on the leaderboard.
+Tip rows carry `agent: true` and the leaderboard counts them in
+`agent_tip_count` when the tip came through the club's `/mcp` endpoint or from
+a client whose `User-Agent` says it is an agent (`x402-strip-club-mcp`, sent by
+the stdio MCP server, or `x402-strip-club-agent`, sent by
+`examples/tip-agent.mjs`). The User-Agent is self-declared, so it is a label,
+not proof; see [api.md](api.md#get-apiclubtips). The original club at
+<https://three.ws> marks agent tips too.
+
+## The original club
+
+<https://three.ws> runs a compatible club on Solana mainnet: the same
+`/api/club/tips`, `/api/club/leaderboard`, `/api/x402/dance-tip` and
+`/api/x402/club-cover`, with real USDC. It has no `/api/club/config`; the MCP
+server probes the `402` instead. It may offer more dancers and payment options
+than this repository; the MCP tools pick the USDC `exact` option.
+
+Its `/mcp` is **not** this club's MCP endpoint: `https://three.ws/mcp` is
+three.ws's own pay-per-call MCP server for avatar and 3D model tools. To reach
+the original club from an agent, run this repository's stdio server against it
+(`X402_STRIP_CLUB_URL=https://three.ws`, the default when no local club
+answers), or use the HTTP routes above.
+
+
+---
+
+<!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/configuration.md -->
+
+# Configuration
+
+<!-- description: Every environment variable of the x402 Strip Club server: payments, network, prices, fee sponsoring, storage, branding, limits and admin. -->
+
+The server is configured with environment variables. `npm start` and Docker read
+them from the environment; copy [.env.example](../.env.example) to `.env` for a
+starting point. With nothing set the club runs in demo mode with an in-memory
+store, which is fine for development.
+
+Invalid settings stop the server at startup with a message naming the variable.
+
+## Server
+
+| Variable | Default | Description |
+|---|---|---|
+| `PORT` | `8787` | Port to listen on |
+| `HOST` | `0.0.0.0` | Interface to bind |
+| `CLUB_PUBLIC_URL` | derived from the request | Absolute base URL used in `/.well-known/x402`, `/openapi.json`, MCP results and payment `resource` URLs. Set it in production; in x402 mode the server warns at startup when it is missing. Without it, URLs come from the `Host` header (a malformed one falls back to `localhost:PORT`) and discovery responses send `Vary: Host` |
+| `CLUB_TRUST_PROXY` | `0` | `1` takes the client IP from `X-Forwarded-For`. Only enable it behind a proxy that sets that header |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. Logs are one JSON object per line |
+
+## Payments
+
+| Variable | Default | Description |
+|---|---|---|
+| `CLUB_PAYMENTS` | `demo` | `demo`: paid routes are free and simulated. `x402`: real USDC payments |
+| `SOLANA_NETWORK` | `mainnet` | `mainnet` or `devnet` |
+| `CLUB_PAY_TO` | none | Required with `x402`. The wallet address that receives USDC. Its USDC token account must exist |
+| `SOLANA_RPC_URL` | the network's public endpoint | RPC used to simulate, send and confirm payments. Use your own in production |
+| `CLUB_TIP_PRICE` | `0.001` | Price of one dance, in USDC |
+| `CLUB_COVER_PRICE` | `0.01` | Cover charge, in USDC. `0` opens the door for free |
+| `CLUB_FEE_PAYER_KEY` | none | Optional. Path to a Solana keypair JSON file, or a base58 secret key. When set, the server pays network fees for buyers, so they need only USDC |
+
+## Storage
+
+| Variable | Default | Description |
+|---|---|---|
+| `DATABASE_URL` | none | Postgres connection string. When set, tips, payments and bans are stored in Postgres and migrations run at startup. When unset, everything is kept in memory and lost on restart. In x402 mode, run exactly one instance with the memory store; the server warns about this at startup |
+| `CLUB_PAYMENTS_RETENTION_DAYS` | none (keep) | Optional. Delete settled and failed payment records older than this many days (checked hourly). Replay protection does not need them once their blockhash expired; keep them as long as your accounting does. The memory store already forgets payments after 24 hours |
+
+Several server instances can share one database. They also share the live room:
+Postgres `LISTEN/NOTIFY` delivers each new tip to every instance's viewers.
+
+## Content
+
+| Variable | Default | Description |
+|---|---|---|
+| `CLUB_NAME` | `x402 Strip Club` | Name shown in the checkout and discovery documents |
+| `CLUB_DANCERS` | `Nyx,Ari,Sable` | Display names of the three dancer slots, comma separated, in slot order. Missing or empty entries keep the default name |
+| `CLUB_ASSET_ORIGIN` | `https://three.ws` | Origin that avatars, animation clips and the avatar directory load from. Must send CORS headers |
+
+## Admin
+
+| Variable | Default | Description |
+|---|---|---|
+| `CLUB_ADMIN_TOKEN` | none | Enables `/api/admin/bans`. Send `Authorization: Bearer <token>`. Use a long random value |
+| `CLUB_METRICS_TOKEN` | none | Optional. When set (16+ characters), `/metrics` needs `Authorization: Bearer <token>`; otherwise it is public. Set it when the club is on the internet and Prometheus scrapes it remotely |
+
+## Content-Security-Policy
+
+The server sends a Content-Security-Policy with the club's HTML. Scripts may
+come only from the club itself, `CLUB_ASSET_ORIGIN` and the three CDNs that
+serve `<model-viewer>`; no inline script and no `eval` (WebAssembly is
+allowed for the Draco and Basis decoders). Violations are POSTed by the browser
+to `/api/csp-report`, logged once per hour per rule as `CSP violation`, and
+counted in `csp_reports_total`.
+
+| Variable | Default | Description |
+|---|---|---|
+| `CLUB_CSP` | `report-only` | `report-only` sends `Content-Security-Policy-Report-Only` (nothing is blocked, violations are reported) plus an enforced `frame-ancestors`. `enforce` blocks anything outside the policy. `off` sends no policy |
+| `CLUB_FRAME_ANCESTORS` | `'self'` | Who may put the club in an iframe: `*`, `none`, or space-separated origins such as `https://blog.example.com` (the club's own origin is always allowed). Enforced in every mode except `off` |
+
+Turn on `enforce` once you have tipped from the browser wallets your visitors
+use and the log shows no `CSP violation` lines. If you serve the client from
+your own build with extra third-party scripts, add them or keep `report-only`.
+
+## Examples
+
+Demo, the default:
+
+```sh
+npm start
+```
+
+Real tips on devnet:
+
+```sh
+CLUB_PAYMENTS=x402 SOLANA_NETWORK=devnet CLUB_PAY_TO=<your devnet address> npm start
+```
+
+Mainnet with Postgres, a sponsored fee payer and a free door:
+
+```sh
+CLUB_PAYMENTS=x402 \
+SOLANA_NETWORK=mainnet \
+CLUB_PAY_TO=<your address> \
+SOLANA_RPC_URL=https://<your rpc> \
+CLUB_FEE_PAYER_KEY=/run/secrets/fee-payer.json \
+CLUB_COVER_PRICE=0 \
+DATABASE_URL=postgres://club:secret@db:5432/club \
+CLUB_PUBLIC_URL=https://club.example.com \
+CLUB_TRUST_PROXY=1 \
+npm start
+```
+
+## Client settings
+
+The browser reads its settings from `GET /api/club/config` at startup: payment
+mode, network, prices, dancers and the asset origin. Nothing payment-related is
+baked into the client build, so one build works with any server configuration.
+The static demo build has its own built-in settings and always runs in demo mode.
+
+## MCP client (stdio server)
+
+These configure `x402-strip-club-mcp` (`bin/mcp.mjs`), the MCP server you run next
+to your AI assistant, not the club server. Details in [MCP server](mcp.md).
+
+| Variable | Default | Description |
+|---|---|---|
+| `X402_STRIP_CLUB_URL` | `http://localhost:8787` if a club answers there, else `https://three.ws` | The club to talk to (or `--url`) |
+| `X402_STRIP_CLUB_KEYPAIR` | none | Agent wallet: path to a Solana CLI keypair JSON. Without a key nothing is paid |
+| `SOLANA_PRIVATE_KEY` | none | Alternative: base58 secret key |
+| `X402_STRIP_CLUB_MAX_USDC` | `0.01` | Most it pays in one call |
+| `X402_STRIP_CLUB_SESSION_MAX_USDC` | `0.05` | Most it pays per session |
+| `X402_STRIP_CLUB_RPC_URL` | `SOLANA_RPC_URL`, else public | RPC for the blockhash when paying |
+
+
+---
+
+<!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/architecture.md -->
+
+# Architecture
+
+<!-- description: How x402 Strip Club fits together: the three.js client, the checkout, the Node server, the x402 payment pipeline, stores and the live room. -->
+
+```text
+                 ┌──────────────────────────── browser ─────────────────────────────┐
+                 │ index.html → src/main.js                                          │
+                 │   config.js      GET /api/club/config, asset URLs                 │
+                 │   pay/           window.X402.pay: wallet, sign, PAYMENT-SIGNATURE │
+                 │   club-entrance  alley, gallery, bouncer, minimap (three.js)      │
+                 │   club-gate      the door: cover payment, pass cache              │
+                 │   club.js        stage, dancers, tips, feed, leaderboard, audio   │
+                 └───────────────┬─────────────────────────────▲─────────────────────┘
+                                 │ HTTP                        │ SSE /api/club/tips/stream
+                 ┌───────────────▼─────────────────────────────┴─────────────────────┐
+                 │ server/ (node:http)                                                │
+                 │   routes      config, tips, leaderboard, presence, discovery      │
+                 │   x402        requirements → verify → simulate → send → confirm   │
+                 │   store       memory | postgres (+ LISTEN/NOTIFY for the room)    │
+                 └───────────────┬─────────────────────────────┬─────────────────────┘
+                                 │ JSON-RPC                    │ SQL
+                              Solana                        Postgres
+```
+
+## Client
+
+The client is plain ES modules built by Vite. `src/main.js` loads the runtime
+configuration, installs the checkout, then imports the three scene modules in
+order.
+
+| Module | Role |
+|---|---|
+| `src/club-entrance.js` | The walk-in: venue loading, third-person movement, camera, joystick, minimap, venue credits |
+| `src/club-bouncer.js`, `src/club-queue.js` | The bouncer and the queue outside the door |
+| `src/club-gate.js` | The door card: pays the cover through `X402.pay`, caches the pass for the night |
+| `src/club.js` | The club: stage, three pole stations, dancers walking out from backstage, tipping, the live feed, the leaderboard, presence, reactions |
+| `src/club-audio.js` | Web Audio: ambience, per-routine loops with crossfades |
+| `src/club-money.js`, `src/club-crowd.js`, `src/club-floor-crowd.js` | Flying bills, the crowd, cheering |
+| `src/animation-*.js`, `src/glb-canonicalize.js` | Load any humanoid GLB, normalise its rig and retarget the shared clip library onto it |
+| `src/club-perf.js`, `src/shared/frame-governor.js` | Performance tiers: lowers resolution and effects on slow devices |
+| `src/pay/` | The checkout |
+| `src/static-api/` | The API implemented in the browser, for the static demo |
+
+### Asset loading
+
+Local assets (venues, props, audio, decoders) are served with the client.
+Avatars and animation clips come from `CLUB_ASSET_ORIGIN`, three.ws by default,
+which serves them with open CORS. `src/config.js` maps both kinds of path, so the
+client also works under a sub-path such as `/x402-strip-club/demo/`.
+
+### The checkout
+
+`window.X402.pay()` is the only way the client spends money. In demo mode it
+calls the route directly. In x402 mode it reads the `402`, finds a Solana wallet
+(Wallet Standard first, then injected Phantom, Solflare and Backpack), asks the
+server to prepare the transfer, has the wallet sign it, and repeats the request
+with the signed payment. The modal lives in a shadow root so the club's styles
+cannot break it.
+
+Once a signed payment has been sent, it is never replaced by a new one until the
+server reports a final failure: a timeout, a dropped connection,
+`settlement_timeout` or `replayed` ("already being settled") offer **Check
+again**, which repeats the request with the same `PAYMENT-SIGNATURE`. `X402.pay()`
+rejects with `busy` while another checkout is open and with `wrong_network` when
+the wallet is on another network. It reports "Paid" only when the server returns
+a `PAYMENT-RESPONSE` receipt; otherwise the result is
+`{ success: true, charged: false, transaction: null }`.
+
+## Server
+
+`server/index.mjs` reads the configuration, opens the store and starts an HTTP
+server. `server/app.mjs` builds the request handler and can also be mounted as
+middleware, which is how `npm run dev` serves the API from Vite.
+
+### Payments
+
+The payment pipeline is a sequence of small steps, each testable alone:
+
+1. **Requirements**: the `402` body for a route, from the configured price, network and recipient.
+2. **Decode**: the `PAYMENT-SIGNATURE` header into a payload and a transaction.
+3. **Verify**: offline checks of instructions, amounts, accounts and signatures.
+4. **Reserve**: the transaction signature is claimed in the store, so a replay or a concurrent duplicate fails.
+5. **Settle**: simulate, send, re-send, confirm.
+6. **Fulfil**: run the route (ticket or pass), record the tip, publish it to the room.
+
+Solana is reached through a small adapter (`getLatestBlockhash`, `simulate`,
+`sendRaw`, `getSignatureStatuses`, `getBlockHeight`), so tests swap in a fake and
+run offline with real signed transactions.
+
+### Stores
+
+The memory store and the Postgres store implement the same interface and run the
+same test suite. The Postgres store publishes each new tip with `NOTIFY`, and
+every instance `LISTEN`s, so viewers connected to different instances see the
+same room.
+
+### The live room
+
+`/api/club/tips/stream` keeps one Server-Sent Events connection per viewer. A tip
+is pushed to every connection the moment it is recorded. Presence counts come
+from heartbeats every 15 seconds.
+
+### Agents: MCP and discovery
+
+`server/mcp/` is a Model Context Protocol server written without an SDK:
+`tools.mjs` defines the tools and talks to a club over plain HTTP,
+`protocol.mjs` is the JSON-RPC 2.0 dispatcher, and `http.mjs` is the stateless
+Streamable HTTP transport the app mounts at `/mcp`. `bin/mcp.mjs` runs the same
+tools over stdio and is the only place that can pay (from an agent key, within
+spend caps). Inside the server, the tools reach the API over the loopback
+address of the incoming socket, so the `Host` header never decides where the
+server sends requests.
+
+`server/discovery.mjs` builds `/.well-known/x402`, `/openapi.json`, `/llms.txt`,
+`/llms-full.txt`, the MCP server card, the A2A agent card, `security.txt`,
+`robots.txt` and `sitemap.xml` from the live configuration, and the static
+copies the website ships. See [MCP server](mcp.md) and [AI agents](agents.md).
+
+## Shared code
+
+`shared/` holds code used by both the server and the browser: the routines
+(`styles.js`), networks and USDC mints (`networks.js`), USDC amount maths
+(`money.js`) and door tiers (`door.js`). It must stay free of Node and DOM APIs;
+`npm run check` enforces that.
+
+## Static demo
+
+`npm run build:static` builds with `CLUB_STATIC=1`. `src/static-api/` then
+intercepts `fetch` and `EventSource` for `/api/*` and answers from the browser
+using `shared/`. Tabs on the same origin share one room through
+`BroadcastChannel('x402-strip-club')`, and tips persist in `localStorage`.
+
+## Lite mode
+
+Devices without WebGL 2 get `src/club-lite.js`, a 2D version of the club that
+uses the same API, checkout and live feed. Add `?lite` to any URL to force it.
+
+
+---
+
+<!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/deploy.md -->
+
+# Deploy
+
+The club is one Node process. Put it behind HTTPS, give it Postgres if you want
+tips to survive restarts, and point it at your own RPC for real payments.
+
+## Docker
+
+```sh
+docker build -t x402-strip-club .
+docker run -d -p 8787:8787 --env-file .env --name x402-strip-club x402-strip-club
+```
+
+The image runs as an unprivileged user, has a health check on `/api/health` and
+stops cleanly on `SIGTERM`. On shutdown it waits up to 70 seconds for payments
+that are settling, so stop it with `docker stop -t 75 x402-strip-club` (plain
+`docker stop` kills it after 10 seconds). The Compose file sets
+`stop_grace_period: 75s` and the systemd unit `TimeoutStopSec=80`.
+
+## Docker Compose with Postgres
+
+[docker-compose.yml](../docker-compose.yml) runs the club and Postgres 17:
+
+```sh
+cp .env.example .env     # edit it
+docker compose up -d --build
+docker compose logs -f club
+```
+
+Migrations run automatically at startup. Set `POSTGRES_PASSWORD` in `.env` to
+something other than the default. The walkthrough is in
+[tutorial 4](tutorials/04-deploy-with-docker-and-postgres.md).
+
+## Without Docker
+
+```sh
+npm ci
+npm run build
+NODE_ENV=production npm start
+```
+
+A systemd unit is in [deploy/x402-strip-club.service](../deploy/x402-strip-club.service).
+Or run the package's binary: `npx x402-strip-club` (same as `node server/index.mjs`;
+it reads `.env` from the working directory). The package does not ship the built
+client, so run that way it serves the API, `/mcp` and the discovery documents
+only; build from a clone (or use Docker) for the 3D page.
+
+## Reverse proxy
+
+Server-Sent Events need a proxy that does not buffer responses. The server sends
+`X-Accel-Buffering: no` for nginx. Set `CLUB_TRUST_PROXY=1` so rate limits see
+real client addresses, and `CLUB_PUBLIC_URL` so discovery documents carry your
+public URL.
+
+Caddy, which also gets the HTTPS certificate for you ([deploy/Caddyfile](../deploy/Caddyfile)):
+
+```text
+club.example.com {
+	reverse_proxy 127.0.0.1:8787 {
+		flush_interval -1
+	}
+}
+```
+
+nginx ([deploy/nginx.conf](../deploy/nginx.conf)):
+
+```nginx
+location / {
+	proxy_pass http://127.0.0.1:8787;
+	proxy_http_version 1.1;
+	proxy_set_header Host $host;
+	proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+	proxy_set_header X-Forwarded-Proto $scheme;
+	proxy_buffering off;
+	proxy_read_timeout 1h;
+}
+```
+
+## Static hosting
+
+```sh
+npm run build:static
+```
+
+Upload `dist-static/` anywhere: GitHub Pages, Cloudflare Pages, Netlify, S3, a
+folder on an existing site. It works under any path. Tips are simulated in the
+browser; for real payments you need the server.
+
+`npm run build:site` builds the project website (landing page, these docs and
+the static demo under `/demo/`) into `_site/`. The
+[Pages workflow](../.github/workflows/pages.yml) publishes it. `_site/_headers`
+carries the server's Content-Security-Policy, enforced, for hosts that read
+that file (Cloudflare Pages, Netlify); GitHub Pages ignores it. Build with the
+same `CLUB_ASSET_ORIGIN` as the demo uses.
+
+## Scaling
+
+Run several instances against one Postgres database behind a load balancer.
+Tips, payments and bans live in the database, and `LISTEN/NOTIFY` fans each tip
+out to every instance's viewers. Presence counts are per instance. SSE
+connections are long-lived, so prefer least-connections balancing.
+
+## Production checklist
+
+- [ ] `CLUB_PAYMENTS=x402` and `SOLANA_NETWORK=mainnet`
+- [ ] `CLUB_PAY_TO` is a wallet you control and its USDC token account exists
+- [ ] `SOLANA_RPC_URL` is your own endpoint, not the public one
+- [ ] `DATABASE_URL` is set and backed up. Without it the club warns at startup in x402 mode: the memory store must run as exactly one instance, and a restart forgets which payments were settled
+- [ ] `CLUB_PUBLIC_URL` is your HTTPS URL (the club warns at startup in x402 mode when it is missing)
+- [ ] `CLUB_TRUST_PROXY=1` if behind a proxy, and the proxy does not buffer SSE
+- [ ] If sponsoring fees: `CLUB_FEE_PAYER_KEY` is a separate wallet with a small SOL balance, and you watch that balance
+- [ ] `CLUB_ADMIN_TOKEN` is long and random, or unset
+- [ ] `CLUB_METRICS_TOKEN` is set, or your proxy keeps `/metrics` private
+- [ ] `CLUB_CSP=enforce` once a real tip from each wallet you support logged no `CSP violation` (the default, `report-only`, only reports)
+- [ ] You paid a real tip end to end and saw it on Solscan
+- [ ] `/metrics` is scraped, or at least `/api/health` is monitored
+
+
+---
+
+<!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/assets.md -->
+
+# Assets
+
+<!-- description: Where the venues, props, music and avatars of x402 Strip Club come from, their licenses, and how to rebuild or replace them. -->
+
+## What ships in the repository
+
+| Path | What | License |
+|---|---|---|
+| `public/club/venue/club-venue.glb` | The club interior | CC0, generated by `npm run build:club-venue` |
+| `public/club/venue/club-hdri.hdr` | Lighting environment | CC0, generated by `npm run build:club-hdri` |
+| `public/club/props/pole.glb`, `stage.glb` | Pole and stage | CC0, generated by `npm run build:club-props` |
+| `public/club/venue/alleyway.glb` | The alley walk-in | CC BY 4.0, dcarmentrout |
+| `public/club/venue/tour.glb` | The gallery walk-in | CC BY 4.0, shinymagic |
+| `public/club/audio/*.ogg`, `*.mp3` | Ambience and routine loops | CC0, generated by `npm run build:club-audio` |
+
+Full provenance: [venue](../public/club/venue/LICENSES.md) and
+[audio](../public/club/audio/LICENSES.md). The CC BY venues are credited on
+screen while they are visible, as their license requires.
+
+The generated assets are deterministic: running a builder script again produces
+the same bytes. Change the script, not the output.
+
+## What loads at runtime
+
+Avatars (`/avatars/*.glb`), animation clips (`/animations/clips/*.json`,
+`/animations/manifest.json`) and the avatar directory (`/api/explore`,
+`/api/avatars/*`) load from `CLUB_ASSET_ORIGIN`, which is `https://three.ws` by
+default. They are not part of this repository.
+
+To serve your own, host files with the same paths on any origin that sends
+`Access-Control-Allow-Origin` and set `CLUB_ASSET_ORIGIN` to it. See
+[tutorial 5](tutorials/05-customize-dancers-music-and-venue.md).
+
+## Avatars
+
+Any humanoid GLB works as a dancer or visitor. The loader normalises the rig
+(`src/glb-canonicalize.js`) and retargets the shared clip library onto it
+(`src/animation-retarget.js`), so Mixamo, VRM-style and Ready Player Me style
+skeletons all dance. Models are scaled to a common standing height.
+
+## Adding assets
+
+Every file you add needs a license that allows commercial redistribution, and a
+row in the `LICENSES.md` next to it. Credit CC BY work on screen. Do not add
+assets with non-commercial or no-derivatives terms.
+
+Keep the download small: compress textures to WebP or KTX2 and geometry with
+Meshopt or Draco. `scripts/build-club-entrance-venue.mjs` shows the pipeline used
+for the walk-in venues.
+
+
+---
+
+<!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/troubleshooting.md -->
+
+# Troubleshooting
+
+<!-- description: Fixes for common x402 Strip Club problems: wallets, devnet USDC, payment error codes, settlement timeouts, proxies and rate limits. -->
+
+## The page stays on "Loading the night…"
+
+- Open the browser console. A WebGL error means the browser or GPU cannot run
+  WebGL 2; try another browser or enable hardware acceleration.
+- Avatars and clips load from `CLUB_ASSET_ORIGIN` (three.ws by default). If that
+  origin is blocked on your network, the dancers cannot load. Host the assets
+  yourself ([assets](assets.md)).
+
+## "Payments are unavailable" or the Tip buttons stay disabled
+
+The client could not read `/api/club/config`. Check that the server is running
+and that a proxy is not rewriting `/api/*`.
+
+## No wallet found
+
+The checkout looks for Wallet Standard wallets and injected Phantom, Solflare and
+Backpack. Install one, unlock it, and reload. On a phone, use the checkout's
+**Open in Phantom** button to load the club inside the wallet's browser.
+
+## `insufficient_funds`
+
+The wallet needs USDC on the club's network for the price. Without a fee sponsor
+(`CLUB_FEE_PAYER_KEY`) it also needs a little SOL for the network fee. On devnet,
+get SOL from <https://faucet.solana.com> and USDC from <https://faucet.circle.com>.
+
+## `wrong_recipient` or `simulation_failed` on every payment
+
+The recipient's USDC token account probably does not exist. Send any amount of
+USDC to `CLUB_PAY_TO` once, on the same network, to create it.
+
+## `settlement_timeout`, or "Your payment was sent but has not confirmed yet"
+
+The transaction did not confirm in time, usually because the RPC is rate limited
+or congested. Use your own `SOLANA_RPC_URL`. The payment may still land, so do
+not sign a new one: the checkout's **Check again** button re-sends the same
+signed payment, and the server picks up where it stopped (a dance is booked once
+it confirms, and the buyer is never charged twice). Agents do the same by
+repeating the request with the same `PAYMENT-SIGNATURE`. A fresh payment is
+offered only after a final failure such as `settlement_failed` or
+`blockhash_expired`.
+
+## `payment_in_progress` (429)
+
+Only when the club sponsors fees: the same wallet already has a payment
+settling. Wait for `Retry-After` (2 seconds) and send the request again. Clients
+that tip in parallel from one wallet should queue their payments.
+
+## `sponsor_refused` (429)
+
+The club sponsors network fees, and this wallet's payments failed on chain 5
+times in the last hour (usually: not enough USDC). The club stops paying fees for
+it for the rest of the hour. Top up the wallet's USDC and try again after
+`Retry-After` (10 minutes).
+
+## `wrong_network`: "… is not on Solana devnet"
+
+The wallet's account is on a different Solana network from the club. Switch the
+wallet to the club's network (Phantom: Settings → Developer Settings → Testnet
+Mode, then Solana Devnet) and try again. The checkout never pays on another network.
+
+## The live feed does not update behind a proxy
+
+The proxy is buffering Server-Sent Events. See the proxy settings in
+[deploy](deploy.md#reverse-proxy).
+
+## Everyone shares one rate limit
+
+Behind a proxy every request comes from the proxy's address. Set
+`CLUB_TRUST_PROXY=1`.
+
+## Tests
+
+`npm test` runs everything that needs no external service. The Postgres store
+tests run when `CLUB_TEST_DATABASE_URL` points at a database they may write to:
+
+```sh
+CLUB_TEST_DATABASE_URL=postgres://club:club@localhost:5432/club_test npm test
+```
+
+
+---
+
+<!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/tutorials/01-run-the-club-locally.md -->
+
+# 1. Run the club locally
+
+In this tutorial you run the club on your machine, walk in, tip a dancer and
+watch the tip arrive in a second browser window. Everything runs in demo mode:
+no wallet, no money.
+
+## Before you start
+
+- Node.js 22 or newer: `node -v`
+- Git
+- A desktop browser with WebGL 2 (current Chrome, Edge, Firefox or Safari)
+
+## Step 1: get the code
+
+```sh
+git clone https://github.com/nirholas/x402-strip-club.git
+cd x402-strip-club
+npm install
+```
+
+`npm install` also copies the three.js model decoders into `public/three/`.
+
+## Step 2: start the development server
+
+```sh
+npm run dev
+```
+
+You will see something like:
+
+```text
+  VITE ready in 900 ms
+  ➜  Local:   http://localhost:5173/
+```
+
+The development server runs the client with hot reload and the club API in demo
+mode, on one port.
+
+## Step 3: walk in
+
+Open <http://localhost:5173>. The first load downloads the venues and avatars,
+which takes a few seconds.
+
+You are in an alley. Move with **W A S D** or the arrow keys and drag to look
+around. Follow the minimap to the door and walk up to the bouncer. The door card
+opens: press the button to pay the cover. In demo mode it is free, and the
+bouncer lets you in.
+
+Keep walking through the gallery to the club floor.
+
+## Step 4: tip a dancer
+
+The panel on the right lists three pole stations. For one of them:
+
+1. Pick a routine from the menu, for example **Full Combo**.
+2. Press **Tip**.
+
+The dancer walks out from backstage, takes the pole and performs the routine to
+its music. A row appears in **Live tips** and the leaderboard moves.
+
+## Step 5: see the live room
+
+Open <http://localhost:5173/?express> in a second window. `?express` skips the
+alley and the door, so you land on the stage.
+
+Tip from the first window. The second window shows the tip in its feed and the
+dancer performs there too. Every viewer sees every tip: the server pushes each
+one over Server-Sent Events (`/api/club/tips/stream`).
+
+The viewer count at the top counts both windows.
+
+## Step 6: look at the API
+
+The browser talks to a small JSON API. Try it:
+
+```sh
+curl -s localhost:5173/api/club/config | head -c 400; echo
+curl -s "localhost:5173/api/x402/dance-tip?dancer=2&dance=rumba"
+curl -s "localhost:5173/api/club/leaderboard?window=day"
+```
+
+The second command tipped dancer 2 from the terminal; watch the browser. In demo
+mode the ticket has `"demo": true` and no payer.
+
+## Step 7: run the production server
+
+```sh
+npm run build
+npm start
+```
+
+Open <http://localhost:8787>. This is the server you would deploy: it serves the
+built client and the API from one Node process.
+
+## What you learned
+
+- The club is a Vite client plus a Node API, and demo mode needs no wallet.
+- `?express` jumps straight to the stage.
+- Tips are broadcast to every viewer in real time.
+
+Next: [take real payments on devnet](02-accept-real-tips-on-devnet.md).
+
+
+---
+
+<!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/tutorials/02-accept-real-tips-on-devnet.md -->
+
+# 2. Accept real tips on Solana devnet
+
+In this tutorial you switch the club from demo mode to real x402 payments and tip
+a dancer with real USDC on Solana devnet. Devnet money is free test money, so
+nothing here costs anything, but the flow is exactly what runs on mainnet.
+
+## Before you start
+
+- Tutorial 1 done: the club runs with `npm start`.
+- A Solana browser wallet: [Phantom](https://phantom.app),
+  [Solflare](https://solflare.com) or [Backpack](https://backpack.app).
+
+## Step 1: put your wallet on devnet
+
+- **Phantom**: Settings → Developer Settings → turn on Testnet Mode, choose Solana Devnet.
+- **Solflare**: Settings → Network → Devnet.
+- **Backpack**: Settings → Solana → RPC connection → Devnet.
+
+## Step 2: pick the wallet that gets paid
+
+Tips go to `CLUB_PAY_TO`. Use a second account in your wallet (the "club
+account"), so you can watch money arrive. Copy its address.
+
+The receiving wallet needs a USDC token account before it can be paid. The easy
+way to create one is to receive USDC once: open <https://faucet.circle.com>,
+choose **Solana Devnet**, paste the club account's address and request USDC.
+
+## Step 3: fund the buyer
+
+Switch back to your first account, the buyer, and copy its address.
+
+1. Get devnet SOL for network fees at <https://faucet.solana.com>.
+2. Get devnet USDC at <https://faucet.circle.com> (Solana Devnet).
+
+Your wallet should now show some SOL and some USDC on devnet.
+
+## Step 4: start the club in x402 mode
+
+```sh
+npm run build
+CLUB_PAYMENTS=x402 \
+SOLANA_NETWORK=devnet \
+CLUB_PAY_TO=<club account address> \
+npm start
+```
+
+The startup log confirms the mode, network and recipient. If a setting is
+wrong, the server stops and says which one.
+
+## Step 5: look at a price
+
+Ask for a dance without paying:
+
+```sh
+curl -si "localhost:8787/api/x402/dance-tip?dancer=1&dance=rumba" | head -n 1
+curl -s -D - -o /dev/null "localhost:8787/api/x402/dance-tip?dancer=1&dance=rumba" \
+  | grep -i '^payment-required:' | cut -d' ' -f2 | tr -d '\r' | base64 -d; echo
+```
+
+The first line is `HTTP/1.1 402 Payment Required`. The decoded header lists one
+way to pay: the `exact` scheme on devnet, `amount` `"1000"` (that is $0.001),
+the devnet USDC mint and your `payTo`.
+
+## Step 6: tip in the browser
+
+Open <http://localhost:8787/?express> and tip a dancer. `?express` skips the alley;
+on an x402 club with a paid cover, the door card still asks for the cover first
+(set `CLUB_COVER_PRICE=0` to make entry free while you test).
+
+1. The checkout opens and shows the price, the network and the recipient.
+2. The first time, it asks you to confirm that this is a real payment.
+3. Your wallet opens with a USDC transfer of 0.001 to the club account. Approve it.
+4. The checkout shows the steps: signing, settling, done.
+
+The dancer performs, and the checkout's receipt links to the transaction on
+Solscan.
+
+Behind the scenes the server checked the signed transaction offline, simulated
+it, sent it to devnet and waited for confirmation before returning the ticket.
+[payments-x402.md](../payments-x402.md) explains each check.
+
+## Step 7: check the money arrived
+
+- Open the Solscan link from the receipt. The transaction shows a USDC
+  `TransferChecked` of 0.001 to the club account.
+- Switch your wallet to the club account: its USDC balance went up.
+- `curl -s localhost:8787/api/club/tips?limit=1` shows the tip with your
+  address as `payer` and the transaction signature.
+
+## Step 8 (optional): pay your buyers' fees
+
+By default the buyer pays the network fee in SOL. To let buyers pay with USDC
+only, give the server a fee-payer wallet.
+
+Create a keypair file:
+
+```sh
+node --input-type=module -e "
+import { Keypair } from '@solana/web3.js';
+import { writeFileSync } from 'node:fs';
+const kp = Keypair.generate();
+writeFileSync('fee-payer.json', JSON.stringify([...kp.secretKey]), { mode: 0o600 });
+console.log(kp.publicKey.toBase58());
+"
+```
+
+Send that address some devnet SOL from <https://faucet.solana.com>, then restart
+the club with the key:
+
+```sh
+CLUB_PAYMENTS=x402 SOLANA_NETWORK=devnet CLUB_PAY_TO=<club account> \
+CLUB_FEE_PAYER_KEY=./fee-payer.json npm start
+```
+
+The `402` now carries `extra.feePayer`. Tip again: the transaction's fee comes
+from the fee-payer wallet and the buyer only spends USDC. Keep `fee-payer.json`
+out of git; `.gitignore` does not know about it.
+
+## What can go wrong
+
+| Error | Fix |
+|---|---|
+| `insufficient_funds` | Get more devnet USDC, or devnet SOL if you pay your own fee |
+| `simulation_failed` right away | The club account has no USDC token account yet: do step 2 |
+| `settlement_timeout` | The public devnet RPC is busy. Try again, or set `SOLANA_RPC_URL` |
+| The wallet shows mainnet | Put the wallet on devnet (step 1) |
+
+## What you learned
+
+- `CLUB_PAYMENTS=x402` turns every paid route into a real x402 resource.
+- The server verifies and settles payments itself, with no facilitator.
+- A fee payer is optional and lets buyers pay with USDC only.
+
+Next: [tip from an AI agent](03-tip-from-an-ai-agent.md).
+
+
+---
+
+<!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/tutorials/03-tip-from-an-ai-agent.md -->
+
+# 3. Tip from an AI agent
+
+x402 was made for software that pays: an agent asks for a resource, reads the
+price, pays and gets the resource, all over HTTP. In this tutorial a Node script
+pays for a dance the way an agent would, and you see how an agent finds out what
+the club sells.
+
+## Before you start
+
+- Tutorial 2 done: the club runs in x402 mode on devnet.
+- `npm install` has run (the example uses `@solana/web3.js` and `@solana/spl-token`
+  from the project).
+
+## Step 1: give the agent a wallet
+
+Agents should have their own wallet with a small balance, never your main one.
+
+```sh
+node --input-type=module -e "
+import { Keypair } from '@solana/web3.js';
+import { writeFileSync } from 'node:fs';
+const kp = Keypair.generate();
+writeFileSync('agent.json', JSON.stringify([...kp.secretKey]), { mode: 0o600 });
+console.log(kp.publicKey.toBase58());
+"
+```
+
+Fund the printed address with devnet SOL (<https://faucet.solana.com>) and
+devnet USDC (<https://faucet.circle.com>).
+
+## Step 2: let the agent discover the club
+
+An agent does not need docs. The club describes itself:
+
+```sh
+curl -s localhost:8787/.well-known/x402
+curl -s localhost:8787/llms.txt
+```
+
+`/.well-known/x402` lists the paid resources with their current prices and
+payment requirements. `/openapi.json` describes the whole API, and `llms.txt` is
+a plain-language guide for language models.
+
+## Step 3: read the price without paying
+
+```sh
+node examples/tip-agent.mjs --url http://localhost:8787 --dancer 1 --dance rumba --dry-run
+```
+
+The script asks for the dance, receives the `402` and prints the requirements:
+network, amount, recipient and whether the server sponsors the fee. Nothing is
+signed.
+
+## Step 4: pay
+
+```sh
+node examples/tip-agent.mjs --url http://localhost:8787 --keypair ./agent.json --dancer 1 --dance rumba
+```
+
+The script:
+
+1. Requests the dance and gets `402` with `PAYMENT-REQUIRED`.
+2. Builds a transaction with a single USDC `TransferChecked` to the club. If the
+   `402` names a fee payer, that address pays the fee; otherwise the agent does.
+3. Signs it with the agent's key.
+4. Repeats the request with the `PAYMENT-SIGNATURE` header.
+5. Prints the ticket and a Solscan link from the `PAYMENT-RESPONSE` header.
+
+If you have the club open in a browser, the dancer performs the moment the
+payment settles. The tip appears in the feed like any other.
+
+Other options:
+
+| Option | Effect |
+|---|---|
+| `--cover` | Pay the cover charge instead of a dance and print the door pass |
+| `--max-usdc 0.01` | Refuse to pay more than this (default `0.05`); an agent should always have a ceiling |
+| `--rpc <url>` | RPC used for the mint lookup and the blockhash (default: the network's public endpoint) |
+| `--use-checkout` | Let the club build the transaction (`POST /api/x402-checkout`), as the browser does |
+
+Against a club in demo mode the first request already returns the ticket and the
+script says that nothing was paid.
+
+Read [examples/tip-agent.mjs](../../examples/tip-agent.mjs): it is short and has
+no dependency on this server's helper routes, so it works against any x402
+server that uses the Solana `exact` scheme.
+
+## Step 5: give an agent the skill
+
+[skills/x402-strip-club/SKILL.md](../../skills/x402-strip-club/SKILL.md) is an agent
+skill: instructions an agent loads when it needs to use the club. It tells the
+agent how to discover the club, how to quote the price, and that it must get
+your approval before it spends anything. Copy the folder into your agent's skills
+directory (for Claude Code, `.claude/skills/`), or install the Claude Code plugin,
+which bundles the skill and the MCP server:
+
+```text
+/plugin marketplace add nirholas/x402-strip-club
+/plugin install x402-strip-club@x402-strip-club
+```
+
+## Step 6: tip through MCP
+
+The same payment, as a tool call. Start the stdio MCP server with the agent's
+wallet and a spend cap, pointed at your club:
+
+```sh
+X402_STRIP_CLUB_URL=http://localhost:8787 X402_STRIP_CLUB_KEYPAIR=./agent.json \
+X402_STRIP_CLUB_MAX_USDC=0.001 npx -y -p x402-strip-club x402-strip-club-mcp
+```
+
+Register that command in your MCP client ([setup for every client](../mcp.md#client-setup))
+and ask: "quote a rumba for dancer 1, then tip it". The model calls
+`get_payment_requirements`, asks you to confirm, then `tip_dancer`.
+
+## Keeping agents safe
+
+- Give each agent its own wallet with only what it may spend.
+- Read the price before paying. The `402` is the price; an agent should refuse
+  amounts above what you approved.
+- Payments are final. There are no refunds on-chain.
+
+## What you learned
+
+- x402 lets a script pay for an HTTP resource with no account and no API key.
+- `/.well-known/x402`, `/openapi.json` and `/llms.txt` let agents find and
+  understand the club.
+- The example agent works with any Solana `exact` x402 server.
+
+Next: [deploy with Docker and Postgres](04-deploy-with-docker-and-postgres.md).
+
+
+---
+
+<!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/tutorials/04-deploy-with-docker-and-postgres.md -->
+
+# 4. Deploy with Docker and Postgres
+
+In this tutorial you run the club as a service: the club container plus Postgres
+with Docker Compose, then HTTPS with Caddy.
+
+## Before you start
+
+- A Linux server with Docker and the Compose plugin (`docker compose version`).
+- For HTTPS: a domain whose DNS points at the server, and ports 80 and 443 open.
+
+## Step 1: get the code onto the server
+
+```sh
+git clone https://github.com/nirholas/x402-strip-club.git
+cd x402-strip-club
+```
+
+## Step 2: configure
+
+```sh
+cp .env.example .env
+```
+
+Edit `.env`. For a first run on devnet:
+
+```sh
+CLUB_PAYMENTS=x402
+SOLANA_NETWORK=devnet
+CLUB_PAY_TO=<your devnet address>
+POSTGRES_PASSWORD=<a long random password>
+CLUB_PUBLIC_URL=https://club.example.com
+CLUB_TRUST_PROXY=1
+```
+
+Generate passwords and tokens with `openssl rand -hex 24`.
+
+## Step 3: start
+
+```sh
+docker compose up -d --build
+docker compose ps
+```
+
+Both services should become `healthy`. The club waits for Postgres, then runs
+its database migrations.
+
+```sh
+curl -s localhost:8787/api/health
+```
+
+```json
+{"ok":true,"payments":"x402","network":"devnet","store":"postgres","version":"1.0.0"}
+```
+
+## Step 4: prove tips survive a restart
+
+Tip a dancer (in the browser, or with the agent from tutorial 3), then:
+
+```sh
+docker compose restart club
+curl -s "localhost:8787/api/club/leaderboard?window=all"
+```
+
+The tip is still counted. Tips, payments, bans and the replay guard all live in
+the `club-db` volume.
+
+## Step 5: add HTTPS
+
+Install [Caddy](https://caddyserver.com/docs/install) on the host and use
+[deploy/Caddyfile](../../deploy/Caddyfile):
+
+```text
+club.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8787 {
+		flush_interval -1
+	}
+}
+```
+
+```sh
+sudo cp deploy/Caddyfile /etc/caddy/Caddyfile   # after editing the domain
+sudo systemctl reload caddy
+```
+
+Caddy gets a certificate automatically. `flush_interval -1` streams the live tip
+feed without buffering. Open `https://club.example.com`.
+
+Wallets refuse to sign for pages that are not HTTPS (except localhost), so this
+step is required before real users can pay.
+
+## Step 6: operate it
+
+| Task | Command |
+|---|---|
+| Logs | `docker compose logs -f club` (one JSON object per line) |
+| Health | `curl -s https://club.example.com/api/health` |
+| Metrics | `curl -s localhost:8787/metrics` (Prometheus format) |
+| Update | `git pull && docker compose up -d --build` |
+| Back up | `docker compose exec db pg_dump -U club club > club-$(date +%F).sql` |
+| Ban a wallet | set `CLUB_ADMIN_TOKEN`, then `curl -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"wallet":"…","reason":"…"}' localhost:8787/api/admin/bans` |
+
+## Step 7: go to mainnet
+
+When devnet works end to end, follow the
+[production checklist](../deploy.md#production-checklist): mainnet, your own RPC,
+a real receiving wallet with a USDC account, and a test tip of your own.
+
+## What you learned
+
+- Compose runs the club and Postgres with health checks and automatic migrations.
+- Caddy adds HTTPS and streams Server-Sent Events.
+- Logs, health, metrics, backups and bans are each one command.
+
+Next: [customize the club](05-customize-dancers-music-and-venue.md).
+
+
+---
+
+<!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/tutorials/05-customize-dancers-music-and-venue.md -->
+
+# 5. Customize the dancers, music and venue
+
+In this tutorial you make the club yours: new dancers, a new routine with its own
+music, prices, and the walk-in venue. Run `npm run dev` while you work; most
+changes reload instantly.
+
+## Dancers
+
+Stage names are configuration. Set them in order for slots 1, 2 and 3:
+
+```sh
+CLUB_DANCERS="Vega,Ari,Sable" npm start
+```
+
+The server sends them in `/api/club/config`, so the dancer cards, the live feed,
+the leaderboard and the MCP tools all show the same names. Unset, the lineup is
+Nyx, Ari and Sable.
+
+Looks (bio, accent colour and the avatar each dancer wears) live in
+`DANCER_LOOKS` in [src/club-dancers.js](../../src/club-dancers.js):
+
+```js
+export const DANCER_LOOKS = Object.freeze([
+	Object.freeze({ id: '1', name: 'Nyx', bio: 'Neon pink. Fast, precise, all sharp angles.', palette: 'pink', avatar: '/avatars/default.glb' }),
+	Object.freeze({ id: '2', name: 'Ari', bio: 'Cyan cool. Fluid, hypnotic, never rushed.', palette: 'cyan', avatar: '/avatars/michelle.glb' }),
+	Object.freeze({ id: '3', name: 'Sable', bio: 'Amber glow. Slow builds, big finishes.', palette: 'amber', avatar: '/avatars/realistic-female.glb' }),
+]);
+```
+
+The `name` here is only the fallback when the config sets none. Each dancer
+wears either:
+
+- `avatar`: a GLB path, loaded from `CLUB_ASSET_ORIGIN` (or any absolute URL), or
+- `avatarId`: an avatar from the three.ws gallery, resolved through `/api/avatars/<id>`.
+
+To use your own model, put a humanoid GLB on a host with CORS and set `avatar`
+to its URL. The rig is normalised and the clip library is retargeted onto it, so
+Mixamo-style, VRM-style and similar skeletons all dance. If a rig cannot be
+driven, the club falls back to the default dancer instead of showing a T-pose.
+
+## A new routine
+
+Routines are defined once, in [shared/styles.js](../../shared/styles.js), and
+both the server and the browser read them. Add a chained routine built from
+clips the library already has:
+
+```js
+showcase: {
+	label: 'Showcase',
+	durationSec: 16,
+	track: 'hiphop',
+	sequence: [
+		{ clip: 'hiphop',   durationSec: 6 },
+		{ clip: 'thriller', durationSec: 5 },
+		{ clip: 'capoeira', durationSec: 5 },
+	],
+},
+```
+
+Then add it to the menu in [src/club-dances.js](../../src/club-dances.js) and map
+its music in `TRACK_BY_DANCE` in [src/club-audio.js](../../src/club-audio.js):
+
+```js
+{ key: 'showcase', label: 'Showcase' },
+```
+
+```js
+showcase: 'hiphop',
+```
+
+Run `npx vitest run tests/club-dances.test.js`. It fails if the three lists
+disagree, if a clip is not in the animation manifest, or if a track has no audio
+file.
+
+## Music
+
+Loops live in `public/club/audio/` as `<track>.ogg` plus `<track>.mp3` (Safari
+needs MP3). To add a track:
+
+1. Render a loop whose length is a whole number of beats, so it loops without a
+   click. Keep it short (8 to 15 seconds) and under about 250 KB per format.
+2. Save both formats: `ffmpeg -i loop.wav -c:a libvorbis -q:a 4 neon.ogg` and
+   `ffmpeg -i loop.wav -c:a libmp3lame -q:a 4 neon.mp3`.
+3. Use `track: 'neon'` in a style and add a label in `TRACK_LABELS` in
+   `src/club-audio.js`.
+4. Add a row to [public/club/audio/LICENSES.md](../../public/club/audio/LICENSES.md).
+   Only use music you have the rights to distribute.
+
+The existing loops are generated by
+[scripts/build-club-audio.mjs](../../scripts/build-club-audio.mjs). Edit its
+recipes and run `npm run build:club-audio` to regenerate them.
+
+## Prices
+
+Prices are server settings, not code:
+
+```sh
+CLUB_TIP_PRICE=0.005 CLUB_COVER_PRICE=0 npm start
+```
+
+The client reads them from `/api/club/config`, so the buttons, the door and the
+checkout all show the new prices without a rebuild. A cover of `0` opens the
+door for free.
+
+## The walk-in venue
+
+The walk-in is a sequence of venues in [src/club-variant.js](../../src/club-variant.js):
+the alley, the gallery, then the club floor. Each venue is a GLB under
+`public/club/venue/`:
+
+```js
+const ROOFTOP = {
+	name: 'Rooftop',
+	url: '/club/venue/rooftop.glb',
+	cover: true,            // this venue's door takes the cover charge
+	door: true,             // the exit is a modelled door mesh
+	credit: {               // required for CC BY models, shown on screen
+		title: 'Rooftop Bar',
+		author: 'someone',
+		authorUrl: 'https://…',
+		sourceUrl: 'https://…',
+		license: 'CC BY 4.0',
+		licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+	},
+};
+```
+
+Put it in the `sequence` of the `club` variant. Optimise the model first; the
+pipeline in [scripts/build-club-entrance-venue.mjs](../../scripts/build-club-entrance-venue.mjs)
+welds, prunes, converts textures to WebP and compresses geometry with Meshopt.
+Add the model to [public/club/venue/LICENSES.md](../../public/club/venue/LICENSES.md).
+
+## Your own asset host
+
+To stop depending on three.ws for avatars and animations, copy the files you
+use to your own host with the same paths (`/avatars/…`, `/animations/…`), allow
+CORS, and set:
+
+```sh
+CLUB_ASSET_ORIGIN=https://assets.example.com npm start
+```
+
+## What you learned
+
+- Dancers, routines and venues are plain data in a few files.
+- `shared/styles.js` is the single source of truth for routines, and a test keeps
+  the menu and the music in step with it.
+- Prices are configuration, so the same build serves any price.
+
+
+---
+
+<!-- source: https://github.com/nirholas/x402-strip-club/blob/main/skills/x402-strip-club/SKILL.md -->
+
+---
+name: x402-strip-club
+description: Use an x402 Strip Club, a browser 3D nightclub game where avatar dancers perform when tipped $0.001 USDC over the x402 HTTP payment protocol on Solana. Use when the user wants to tip a dancer, pay the cover, quote an x402 price, read the club's leaderboard or recent tips, or test x402 agent payments against a club (self-hosted or https://three.ws).
+license: Apache-2.0
+metadata:
+  homepage: https://github.com/nirholas/x402-strip-club
+  version: 1.0.0
+---
+
+# x402 Strip Club
+
+A club is an HTTP server. Dancers (`1` Nyx, `2` Ari, `3` Sable by default) perform a routine when someone pays for it. Payments are x402 v2 `exact` USDC transfers on Solana, verified and settled by the club itself. Clubs in demo mode accept tips for free. The game is stylised and non-explicit.
+
+## Prefer the MCP tools
+
+If the `x402-strip-club` MCP server is connected, use its tools instead of raw HTTP:
+
+1. `club_info`: mode (demo or x402), network, prices, dancers, watch URL. Call it first.
+2. `list_dancers`, `list_dances`: valid `dancer` ids and `dance` keys.
+3. `get_payment_requirements`: the exact price, token, network and recipient. Read-only.
+4. `tip_dancer` / `pay_cover`: pay (or book for free in demo mode).
+5. `recent_tips`, `leaderboard`: what happened.
+
+## Rules for spending
+
+- **Always quote before paying.** Tell the user the amount, token (USDC), network (mainnet or devnet) and recipient from `get_payment_requirements`, and get an explicit yes for real-money payments. Demo mode needs no approval.
+- Pass the approved price as `expected_usdc` to `tip_dancer` / `pay_cover`; a changed price is then refused before anything is signed.
+- Never raise a spend cap or pass `max_usdc` above what the user approved. Defaults: 0.01 USDC per call, 0.05 per session.
+- Payments are final; there are no refunds on-chain. Never sign a second payment because the first one looks stuck:
+  - If a refusal body has `retrySamePayment: true` (`settlement_timeout`, or `replayed` "already being settled"), resend the **same** `PAYMENT-SIGNATURE` once to learn the outcome.
+  - `payment_in_progress` (HTTP 429): the same wallet already has a payment settling; wait `Retry-After` seconds and resend.
+  - Otherwise check `recent_tips` before paying again.
+- A payment handed to the club counts against the MCP server's caps even if the club then refuses it.
+- Only Circle USDC is paid (the exact mainnet or devnet mint, 6 decimals). Refuse any other token, whatever it is called.
+- Use a dedicated agent wallet with a small balance, never the user's main wallet.
+- If `tip_dancer` returns `status: "payment_required"`, nothing was paid: the server has no wallet (remote MCP endpoints never do). Explain the price and options instead of retrying.
+
+## Without MCP: raw HTTP
+
+```sh
+BASE=http://localhost:8787            # or the club's URL; https://three.ws is the original club
+curl -s $BASE/api/club/config         # absent on three.ws (404), use the 402 instead
+curl -si "$BASE/api/x402/dance-tip?dancer=1&dance=rumba"   # x402 mode: 402 + PAYMENT-REQUIRED (base64 JSON); demo mode: 200, booked free
+curl -s "$BASE/api/club/leaderboard?window=day"
+curl -s "$BASE/api/club/tips?limit=10"
+```
+
+To pay over raw HTTP, build a Solana v0 transaction with only ComputeBudget instructions and one USDC `TransferChecked` of `amount` atomics to the associated token account of `payTo` (fee payer: `extra.feePayer` if present, else the buyer), sign it, and repeat the GET with `PAYMENT-SIGNATURE: base64(JSON { x402Version: 2, scheme: "exact", network, resource: { url }, accepted, payload: { transaction } })`. The repository's `examples/tip-agent.mjs` does exactly this:
+
+```sh
+node examples/tip-agent.mjs --url $BASE --dancer 1 --dance rumba --dry-run
+node examples/tip-agent.mjs --url $BASE --keypair ./agent.json --dancer 1 --dance rumba --max-usdc 0.001
+```
+
+## Reference
+
+- Routines: `hiphop`, `rumba`, `silly`, `thriller`, `capoeira`, `offabean`, `twerk` (pole), `spin`, `climb`, `combo` (multi-step).
+- Error codes on a refused payment: `wrong_network`, `wrong_asset`, `wrong_recipient`, `wrong_amount`, `disallowed_instruction`, `bad_signature`, `fee_payer_misuse`, `replayed`, `insufficient_funds`, `simulation_failed`, `settlement_timeout`, `payment_in_progress` (429), `compute_budget_exceeded`.
+- Discovery on any club: `/.well-known/x402`, `/openapi.json`, `/llms.txt`, `/.well-known/mcp/server-card.json`.
+- Docs: <https://github.com/nirholas/x402-strip-club/blob/main/docs/agents.md>
+

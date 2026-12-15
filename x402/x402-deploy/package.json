@@ -1,0 +1,128 @@
+{
+  "name": "@nirholas/x402-deploy",
+  "version": "0.1.3",
+  "description": "CLI and library that turns an API or MCP server into a paid x402 service: HTTP 402 payment gateway, deploy to Railway, Fly.io, Vercel or Docker, and earnings reports.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "x402-deploy": "./dist/cli/index.js",
+    "x402": "./dist/cli/index.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./gateway": {
+      "types": "./dist/gateway/index.d.ts",
+      "import": "./dist/gateway/index.js"
+    },
+    "./discovery": {
+      "types": "./dist/discovery/index.d.ts",
+      "import": "./dist/discovery/index.js"
+    },
+    "./dashboard": {
+      "types": "./dist/dashboard/index.d.ts",
+      "import": "./dist/dashboard/index.js"
+    },
+    "./cli": {
+      "types": "./dist/cli/index.d.ts",
+      "import": "./dist/cli/index.js"
+    },
+    "./templates": {
+      "types": "./dist/templates/index.d.ts",
+      "import": "./dist/templates/index.js"
+    },
+    "./builders": {
+      "types": "./dist/builders/index.d.ts",
+      "import": "./dist/builders/index.js"
+    },
+    "./deployers": {
+      "types": "./dist/deployers/index.d.ts",
+      "import": "./dist/deployers/index.js"
+    },
+    "./monitoring": {
+      "types": "./dist/monitoring/index.d.ts",
+      "import": "./dist/monitoring/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src/",
+    "lint:fix": "eslint src/ --fix",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:unit": "vitest run --config vitest.config.ts tests/unit",
+    "test:integration": "vitest run --config vitest.config.ts tests/integration",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "test:coverage": "vitest run --coverage",
+    "prepublishOnly": "npm run build",
+    "ci": "npm run lint && npm run typecheck && npm test"
+  },
+  "keywords": [
+    "x402",
+    "http-402",
+    "payment-required",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "api-monetization",
+    "pay-per-call",
+    "usdc",
+    "stablecoin-payments",
+    "ai-agents",
+    "deploy",
+    "cli",
+    "typescript"
+  ],
+  "author": "nirholas",
+  "license": "SEE LICENSE IN LICENSE",
+  "homepage": "https://github.com/nirholas/x402-deploy#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nirholas/x402-deploy.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nirholas/x402-deploy/issues"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "boxen": "^9.0.0",
+    "chalk": "^5.3.0",
+    "cli-table3": "^0.6.0",
+    "commander": "^12.0.0",
+    "dotenv": "^18.0.10",
+    "enquirer": "^2.4.0",
+    "express": "^5.3.0",
+    "fs-extra": "^11.2.0",
+    "glob": "^15.0.3",
+    "gradient-string": "^2.0.0",
+    "inquirer": "^15.0.0",
+    "ora": "^10.0.0",
+    "viem": "^2.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/express": "^5.0.6",
+    "@types/fs-extra": "^11.0.4",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^4.1.12",
+    "eslint": "^10.16.0",
+    "execa": "^8.0.0",
+    "tsup": "^9.0.0",
+    "typescript": "^5.3.0",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^4.1.12"
+  },
+  "engines": {
+    "node": "^22.20.0 || >=24.5.0"
+  },
+  "overrides": {
+    "esbuild": "^0.28.1"
+  }
+}

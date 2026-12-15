@@ -1,0 +1,73 @@
+# The x402 Suite
+
+> Catalog of fifty open-source TypeScript services that let AI agents pay per request in USDC over the x402 protocol (HTTP 402 Payment Required) on Base or Solana. Each service is its own GitHub repository; this site is the index.
+
+## Machine-readable
+
+- [catalog.json](https://nirholas.github.io/x402-suite/catalog.json): all fifty services with their routes, prices, skill.md and manifest URLs
+- [Repository README](https://github.com/nirholas/x402-suite#readme): how a paid call works, receiving addresses, FAQ
+- [Claude Code plugin](https://github.com/nirholas/x402-suite/tree/main/plugins/x402-suite): the find-x402-service skill that reads the catalog
+
+## Services
+
+### Supply-side booking servers
+
+- [x402-tablebook](https://nirholas.github.io/x402-tablebook/): Open-source Resy: a self-hosted restaurant reservation server that AI agents can book via x402 refundable holds
+- [x402-bookable](https://nirholas.github.io/x402-bookable/): Self-hosted Calendly with x402: salons, doctors, consultants sell appointment slots directly to agents and humans
+- [x402-classes](https://nirholas.github.io/x402-classes/): Class and session booking server: fitness studios and workshop hosts sell seats per-class via x402
+- [x402-rentals](https://nirholas.github.io/x402-rentals/): Time-slot rental server for courts, rooms, and equipment: reserve and pay per block with x402
+- [x402-queue](https://nirholas.github.io/x402-queue/): Live waitlist server: pay to join a queue, receive a signed position token, auto-refund if never served
+- [x402-storefront](https://nirholas.github.io/x402-storefront/): Self-hosted store with x402 checkout: sell digital goods (delivered in-response) and physical goods (signed order confirmation)
+
+### Services on real, live APIs
+
+- [x402-flight-search](https://nirholas.github.io/x402-flight-search/): Pay-per-query flight search over the Amadeus API: offers, live pricing, and fare-drop checks for agents
+- [x402-hotel-search](https://nirholas.github.io/x402-hotel-search/): Pay-per-query hotel search and offer pricing over Amadeus: agents shop rooms without accounts
+- [x402-transit](https://nirholas.github.io/x402-transit/): Transit trip planning and live delay snapshots from open GTFS/GTFS-RT feeds, priced per query
+- [x402-campsites](https://nirholas.github.io/x402-campsites/): Campground search and availability from the official Recreation.gov RIDB API, per-lookup pricing
+- [x402-activities](https://nirholas.github.io/x402-activities/): Tours and activities search via Amadeus: agents find bookable experiences by location
+- [x402-places](https://nirholas.github.io/x402-places/): POI concierge over OpenStreetMap Overpass with optional Yelp enrichment: restaurants, cafes, anything, per query
+- [x402-events](https://nirholas.github.io/x402-events/): Event search and on-sale checks over Ticketmaster Discovery: agents find real events and ticket windows
+- [x402-movies](https://nirholas.github.io/x402-movies/): Movie catalog concierge over TMDB: search, details, and recommendations per query
+- [x402-books](https://nirholas.github.io/x402-books/): Agents buy clean, chaptered full-text public-domain books: OpenLibrary search, Gutenberg delivery, in-response
+- [x402-research](https://nirholas.github.io/x402-research/): Scholarly search over arXiv, Crossref, and Semantic Scholar: papers, citation graphs, formatted bibliographies
+- [x402-news-wire](https://nirholas.github.io/x402-news-wire/): Global news query service over GDELT: article sets, timelines, and delta pulses, per query
+- [x402-markets](https://nirholas.github.io/x402-markets/): Crypto prices via CoinGecko and SEC filings via EDGAR: real market data per lookup
+- [x402-weather-guard](https://nirholas.github.io/x402-weather-guard/): Go/no-go weather decisions for plans: forecasts and verdicts from Open-Meteo/NWS, keyless and live
+- [x402-carbon](https://nirholas.github.io/x402-carbon/): Grid carbon intensity now and best-window scheduling: keyless live data for green agents
+- [x402-grocery](https://nirholas.github.io/x402-grocery/): Real grocery product search and cart building over the Kroger API, priced per operation
+- [x402-shop-scout](https://nirholas.github.io/x402-shop-scout/): Live marketplace intelligence over eBay Browse: listings search and is-this-a-deal verdicts
+- [x402-shipping](https://nirholas.github.io/x402-shipping/): Rate shopping and label generation via Shippo/EasyPost test mode: agents ship things, label returned in-response
+- [x402-print-mail](https://nirholas.github.io/x402-print-mail/): Agents send physical letters and postcards via Lob's test environment: preview PDF returned in-response
+- [x402-notify](https://nirholas.github.io/x402-notify/): Real message delivery per-message: Telegram bot messages and SMTP email with delivery receipts in-response
+- [x402-domains](https://nirholas.github.io/x402-domains/): Authoritative domain availability and expiry intel via RDAP: keyless, live, per lookup
+- [x402-github-bounty](https://nirholas.github.io/x402-github-bounty/): Fund GitHub issues with x402: signed bounty certificates, merged-PR verification reports, settlement receipts
+- [x402-podcasts](https://nirholas.github.io/x402-podcasts/): Podcast search and episode intel over the Podcast Index API, per query
+
+### Agentic commerce infrastructure
+
+- [x402-skill-md](https://nirholas.github.io/x402-skill-md/): The skill.md toolkit: generate and validate agent-discoverable skill files (the agentres.dev pattern) from OpenAPI specs
+- [x402-skill-registry](https://nirholas.github.io/x402-skill-registry/): Searchable registry of x402-paid agent skills: register with a signed listing, agents search per query
+- [x402-refund-hold](https://nirholas.github.io/x402-refund-hold/): The $0.01 refundable-hold pattern as drop-in Express middleware: charge a hold, auto-refund on failure, ledger included
+- [x402-agent-wallet](https://nirholas.github.io/x402-agent-wallet/): Wallet policy daemon for agents: budgets, per-merchant caps, approval thresholds, signed policy verdicts
+- [x402-receipts](https://nirholas.github.io/x402-receipts/): Receipts and accounting for agent spending: enriched on-chain receipt lookups and ledger exports
+- [x402-browser-bridge](https://nirholas.github.io/x402-browser-bridge/): Framework that turns any website flow into an x402-paid API: declare a flow in YAML, Puppeteer executes, artifact returned in-response
+- [x402-otp-relay](https://nirholas.github.io/x402-otp-relay/): The 'code sent to your email' step, solved for agents: paid relay mailboxes, retrieved OTP codes returned in-response
+- [x402-account-link](https://nirholas.github.io/x402-account-link/): One-time account linking vault for agent flows: encrypted credential links with scoped, expiring access tokens
+- [x402-confirmations](https://nirholas.github.io/x402-confirmations/): Normalize any booking confirmation into a portable record: ICS invite and status snapshots per query
+- [x402-agent-sandbox](https://nirholas.github.io/x402-agent-sandbox/): A fake town on testnet: mock restaurant, hotel, and store implementing the suite's exact contracts, for end-to-end agent purchase testing
+- [x402-mcp-commerce](https://nirholas.github.io/x402-mcp-commerce/): MCP server that gives Claude/GPT agents commerce tools: each tool call pays an upstream x402 endpoint and returns its artifact
+- [x402-approval-page](https://nirholas.github.io/x402-approval-page/): Human-in-the-loop checkout: agent requests approval above its cap, human pays via the drop-in modal, agent fetches the signed outcome
+
+### Frontier patterns
+
+- [x402-group-pay](https://nirholas.github.io/x402-group-pay/): Split one booking across N wallets: the 6-person dinner problem: pooled x402 contributions with signed receipts and funded proofs
+- [x402-concierge](https://nirholas.github.io/x402-concierge/): Meta-agent that composes paid skills: dinner + gift + transit in one request, with per-step receipts, powered by the suite
+- [x402-rebooker](https://nirholas.github.io/x402-rebooker/): The cancel-worse-book-better move, automated: scans real inventory (Amadeus/RIDB) against your current booking, returns an actionable improvement report
+- [x402-price-watch](https://nirholas.github.io/x402-price-watch/): Pay-per-poll price watching: every check returns a fresh snapshot plus delta vs your cursor (flights via Amadeus, crypto via CoinGecko)
+- [x402-negotiator](https://nirholas.github.io/x402-negotiator/): Agent-to-agent price negotiation instruments: signed offers, counters, and agreements, each returned in-response
+- [x402-recurring](https://nirholas.github.io/x402-recurring/): Standing orders for agents: mandate documents plus a client-side scheduler that pays per run and collects run reports
+- [x402-gift-agent](https://nirholas.github.io/x402-gift-agent/): Fund someone else's agent task: buy a signed gift voucher, recipient's agent redeems it for execution with receipts
+- [x402-transfer-market](https://nirholas.github.io/x402-transfer-market/): Transfer or resell held bookings between wallets: signed listings and reassigned booking tokens, all in-response
+- [x402-reputation](https://nirholas.github.io/x402-reputation/): Did the merchant actually deliver? Reliability scores computed from signed fulfillment attestations
+- [x402-disputes](https://nirholas.github.io/x402-disputes/): Arbitration for failed real-world tasks: signed case records with evidence hashes, status snapshots, and signed rulings

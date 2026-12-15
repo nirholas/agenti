@@ -1,0 +1,91 @@
+{
+  "name": "@nirholas/x402-bazaar",
+  "version": "1.0.1",
+  "description": "A live, searchable market for every paid API and MCP tool an AI agent can buy with x402, merged across every facilitator into one catalog. Search by capability, provider or type; see the exact price, network and recipient; pay any endpoint in one click.",
+  "keywords": [
+    "x402",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "ai-agents",
+    "agentic-commerce",
+    "agent-payments",
+    "paid-api",
+    "usdc",
+    "stablecoin",
+    "micropayments",
+    "http-402",
+    "base",
+    "solana",
+    "cloudflare-workers",
+    "three-ws",
+    "x402-bazaar",
+    "api-marketplace",
+    "api-discovery",
+    "service-discovery",
+    "x402-discovery",
+    "paid-api-search",
+    "mcp-tool-marketplace",
+    "agent-service-discovery",
+    "claude",
+    "cursor",
+    "chatgpt",
+    "gemini",
+    "agent-tools"
+  ],
+  "homepage": "https://three.ws/bazaar",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nirholas/x402-bazaar.git"
+  },
+  "bugs": "https://github.com/nirholas/x402-bazaar/issues",
+  "license": "Apache-2.0",
+  "author": "nirholas (https://github.com/nirholas)",
+  "funding": "https://three.ws",
+  "type": "module",
+  "main": "./src/core/catalog.js",
+  "exports": {
+    ".": "./src/core/catalog.js",
+    "./analysis": "./src/core/analysis.js",
+    "./source": "./src/core/source.js",
+    "./rest": "./src/core/rest.js",
+    "./server": "./src/server.js",
+    "./worker": "./src/worker.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "x402-bazaar": "bin/cli.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "public",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "llms.txt",
+    "server.json"
+  ],
+  "mcpName": "io.github.nirholas/x402-bazaar",
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "node bin/cli.js serve",
+    "mcp": "node bin/cli.js",
+    "snapshot": "node bin/cli.js snapshot --out catalog.json",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "lint": "node scripts/lint.mjs",
+    "check": "node scripts/lint.mjs && node --test test/*.test.js && npm pack --dry-run --silent",
+    "doctor": "node bin/cli.js doctor"
+  },
+  "dependencies": {
+    "@nirholas/agent-api-kit": "^0.4.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,0 +1,121 @@
+{
+	"name": "x402-strip-club",
+	"version": "1.0.1",
+	"description": "Self-hostable 3D nightclub (three.js) where dancers perform when tipped $0.001 USDC over the x402 HTTP payment protocol on Solana. Humans tip with a wallet, AI agents pay the HTTP 402 or use the built-in MCP server. Demo mode needs no wallet.",
+	"keywords": [
+		"x402",
+		"x402-protocol",
+		"http-402",
+		"micropayments",
+		"agentic-payments",
+		"ai-agents",
+		"solana",
+		"usdc",
+		"stablecoin",
+		"mcp",
+		"mcp-server",
+		"model-context-protocol",
+		"claude",
+		"llms-txt",
+		"threejs",
+		"webgl",
+		"3d",
+		"nightclub",
+		"game",
+		"self-hosted",
+		"payments",
+		"tipping"
+	],
+	"homepage": "https://three.ws/club",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/nirholas/x402-strip-club.git"
+	},
+	"bugs": {
+		"url": "https://github.com/nirholas/x402-strip-club/issues"
+	},
+	"author": "nirholas (https://github.com/nirholas)",
+	"license": "Apache-2.0",
+	"type": "module",
+	"mcpName": "io.github.nirholas/x402-strip-club",
+	"bin": {
+		"x402-strip-club": "bin/club.mjs",
+		"x402-strip-club-mcp": "bin/mcp.mjs"
+	},
+	"exports": {
+		"./mcp": "./server/mcp/tools.mjs",
+		"./mcp/protocol": "./server/mcp/protocol.mjs",
+		"./mcp/http": "./server/mcp/http.mjs",
+		"./discovery": "./server/discovery.mjs",
+		"./package.json": "./package.json"
+	},
+	"files": [
+		"bin/",
+		"server/",
+		"shared/",
+		"examples/",
+		"skills/",
+		"docs/**/*.md",
+		"!docs/launch/**",
+		"scripts/copy-three-decoders.mjs",
+		"llms.txt",
+		"llms-full.txt",
+		"server.json",
+		"CHANGELOG.md",
+		"NOTICE"
+	],
+	"engines": {
+		"node": ">=22"
+	},
+	"scripts": {
+		"postinstall": "node -e \"import('./scripts/copy-three-decoders.mjs').catch(() => {})\"",
+		"dev": "vite",
+		"build": "vite build",
+		"build:static": "CLUB_STATIC=1 vite build --outDir dist-static --emptyOutDir",
+		"build:site": "node scripts/build-site.mjs",
+		"start": "node server/index.mjs",
+		"preview": "npm run build && npm start",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"test:e2e": "node tests/e2e/run.mjs",
+		"db:migrate": "node server/migrate.mjs",
+		"check": "node scripts/check.mjs",
+		"build:club-props": "node scripts/build-club-props.mjs",
+		"build:club-venue": "node scripts/build-club-venue.mjs",
+		"build:club-hdri": "node scripts/build-club-hdri.mjs",
+		"build:club-audio": "node scripts/build-club-audio.mjs",
+		"build:club-entrance-venue": "node scripts/build-club-entrance-venue.mjs",
+		"build:llms": "node scripts/build-llms.mjs",
+		"media": "node scripts/render-media.mjs",
+		"mcp": "node bin/mcp.mjs"
+	},
+	"dependencies": {
+		"@solana/spl-token": "^0.4.14",
+		"@solana/web3.js": "^1.98.4"
+	},
+	"overrides": {
+		"jayson": {
+			"uuid": "^11.1.1"
+		}
+	},
+	"optionalDependencies": {
+		"postgres": "^3.4.7"
+	},
+	"devDependencies": {
+		"@gltf-transform/core": "^4.4.0",
+		"@gltf-transform/extensions": "^4.4.0",
+		"@gltf-transform/functions": "^4.4.0",
+		"@pixiv/three-vrm-animation": "^3.6.1",
+		"@wallet-standard/app": "^1.1.0",
+		"cspell": "^10.7.0",
+		"markdownlint-cli2": "^0.24.2",
+		"marked": "^15.0.12",
+		"meshoptimizer": "^0.25.0",
+		"playwright": "^1.57.0",
+		"postprocessing": "^6.39.5",
+		"sharp": "^0.35.6",
+		"three": "^0.187.0",
+		"vite": "^8.3.8",
+		"vitest": "^5.1.2"
+	}
+}

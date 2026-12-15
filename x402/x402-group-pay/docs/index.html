@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>x402-group-pay: split one payment across wallets with pooled x402 USDC shares</title>
+<meta name="description" content="x402-group-pay is a TypeScript service where an organizer opens a pool and each participant pays one fixed USDC share over x402 on Base or Solana, getting a signed receipt and a signed funded proof.">
+<link rel="canonical" href="https://nirholas.github.io/x402-group-pay/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="https://nirholas.github.io/x402-group-pay/llms.txt" title="llms.txt">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="x402-group-pay">
+<meta property="og:title" content="x402-group-pay: split one payment across wallets with pooled x402 USDC shares">
+<meta property="og:description" content="x402-group-pay is a TypeScript service where an organizer opens a pool and each participant pays one fixed USDC share over x402 on Base or Solana, getting a signed receipt and a signed funded proof.">
+<meta property="og:url" content="https://nirholas.github.io/x402-group-pay/">
+<meta property="og:image" content="https://nirholas.github.io/x402-group-pay/og.svg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://nirholas.github.io/x402-group-pay/og.svg">
+<meta name="twitter:title" content="x402-group-pay: split one payment across wallets with pooled x402 USDC shares">
+<meta name="twitter:description" content="x402-group-pay is a TypeScript service where an organizer opens a pool and each participant pays one fixed USDC share over x402 on Base or Solana, getting a signed receipt and a signed funded proof.">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "x402-group-pay",
+  "description": "x402-group-pay is a TypeScript service where an organizer opens a pool and each participant pays one fixed USDC share over x402 on Base or Solana, getting a signed receipt and a signed funded proof.",
+  "codeRepository": "https://github.com/nirholas/x402-group-pay",
+  "url": "https://nirholas.github.io/x402-group-pay/",
+  "programmingLanguage": "TypeScript",
+  "runtimePlatform": "Node.js",
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "author": {
+    "@type": "Person",
+    "name": "nirholas",
+    "url": "https://github.com/nirholas"
+  }
+}</script>
+<style>
+  :root { --accent:#0052ff; --bg:#ffffff; --fg:#14171a; --muted:#5a6570; --card:#f6f8fa; --border:#e2e5e9; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0d1117; --fg:#e6e8ea; --muted:#9aa4ae; --card:#161b22; --border:#2d333b; }
+  }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--bg); color:var(--fg); line-height:1.6;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  main { max-width:880px; margin:0 auto; padding:3rem 1.25rem 5rem; }
+  h1 { font-size:2.2rem; letter-spacing:-.02em; } h1 span{color:var(--accent);}
+  h2 { font-size:1.35rem; margin:2.5rem 0 .8rem; }
+  p.lead { font-size:1.1rem; color:var(--muted); margin:.8rem 0 1.4rem; max-width:60ch; }
+  a { color:var(--accent); text-decoration:none; } a:hover{text-decoration:underline;}
+  .links { display:flex; flex-wrap:wrap; gap:.8rem; margin:1.2rem 0; }
+  .links a { border:1px solid var(--border); border-radius:8px; padding:.45rem .9rem; font-size:.9rem; }
+  .links a.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  pre { background:var(--card); border:1px solid var(--border); border-radius:10px;
+    padding:1rem 1.2rem; overflow-x:auto; font-size:.85rem; margin:.8rem 0; }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  table { width:100%; border-collapse:collapse; margin:.8rem 0; font-size:.92rem; }
+  th,td { text-align:left; padding:.55rem .7rem; border-bottom:1px solid var(--border); }
+  th { color:var(--muted); font-weight:600; font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; }
+  .flow { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; margin:1rem 0; }
+  .flow .step { background:var(--card); border:1px solid var(--border); border-radius:10px;
+    padding:.7rem 1rem; font-size:.88rem; }
+  .flow .step b { color:var(--accent); display:block; font-size:.78rem; }
+  .flow .arrow { color:var(--muted); font-size:1.1rem; }
+  .rails { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:1rem; margin:1rem 0; }
+  .rail { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:1rem 1.15rem; }
+  .rail h3 { font-size:1rem; margin-bottom:.35rem; }
+  .rail .dot { display:inline-block; width:.55rem; height:.55rem; border-radius:50%; margin-right:.45rem; }
+  .rail code { font-size:.78rem; word-break:break-all; }
+  .rail dl { margin:.5rem 0 0; font-size:.82rem; color:var(--muted); }
+  .rail dt { font-weight:600; margin-top:.4rem; color:var(--fg); }
+  .badge { display:inline-block; background:var(--card); border:1px solid var(--border);
+    border-radius:999px; padding:.2rem .7rem; font-size:.78rem; color:var(--muted); margin-right:.4rem; }
+  footer { margin-top:4rem; color:var(--muted); font-size:.85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1><span>x402-group-pay</span></h1>
+  <p class="lead">Split one payment across N wallets: an organizer opens a pool, each participant pays
+  one fixed USDC share over x402, every payer gets a signed receipt, and the full pool
+  yields a signed funded proof.</p>
+
+  <p><span class="badge">USDC on Base</span><span class="badge">USDC on Solana</span>
+  <span class="badge">HTTP 402</span><span class="badge">Apache-2.0</span></p>
+  <p class="lead"><strong>Pay on either rail, your client picks.</strong> Every 402 challenge
+  lists Base and Solana at the same price, and one pool can be funded by a mix of both.</p>
+
+  <pre><code>git clone https://github.com/nirholas/x402-group-pay && cd x402-group-pay
+npm install && cp .env.example .env   # set your own payTo to get paid
+npm run dev                            # http://localhost:4041, demo checkout included</code></pre>
+
+  <div class="links">
+    <a class="primary" href="https://github.com/nirholas/x402-group-pay">GitHub</a>
+    <a href="tutorial">Tutorial</a>
+    <a href="api">API reference</a>
+    <a href="agents">For AI agents</a>
+    <a href="https://github.com/nirholas/x402-group-pay/blob/main/skill.md">skill.md</a>
+    <a href="https://github.com/nirholas/x402-group-pay/blob/main/public/.well-known/x402">.well-known/x402</a>
+  </div>
+
+  <h2>Pricing</h2>
+  <table>
+    <tr><th>Route</th><th>Price</th><th>Returns</th></tr>
+    <tr><td><code>POST /pools</code></td><td>$0.001</td><td>Pool record + join links</td></tr>
+    <tr><td><code>POST /pools/:id/pay</code></td><td>$0.01 / share</td><td>Signed contribution receipt</td></tr>
+    <tr><td><code>GET /pools/:id</code></td><td>free</td><td>Live pool status</td></tr>
+    <tr><td><code>GET /pools/:id/proof</code></td><td>free</td><td>Signed funded proof once complete</td></tr>
+  </table>
+
+  <h2>Payment rails</h2>
+  <div class="rails">
+    <div class="rail">
+      <h3><span class="dot" style="background:#0052ff"></span>USDC on Base</h3>
+      <p style="font-size:.86rem;color:var(--muted)">EIP-3009 <code>transferWithAuthorization</code>,
+      signed in the wallet. Nothing on-chain until the facilitator settles.</p>
+      <dl>
+        <dt>network</dt><dd><code>base-sepolia</code> (default) or <code>base</code></dd>
+        <dt>payTo</dt><dd><code>0x40252CFDF8B20Ed757D61ff157719F33Ec332402</code></dd>
+        <dt>facilitator</dt><dd><code>https://x402.org/facilitator</code></dd>
+      </dl>
+    </div>
+    <div class="rail">
+      <h3><span class="dot" style="background:#9945ff"></span>USDC on Solana</h3>
+      <p style="font-size:.86rem;color:var(--muted)">Fee-sponsored SPL <code>transferChecked</code>.
+      The facilitator's <code>feePayer</code> covers the SOL fee, so you need only USDC.</p>
+      <dl>
+        <dt>network</dt><dd><code>solana</code> mainnet (default) or <code>solana-devnet</code></dd>
+        <dt>payTo</dt><dd><code>WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW</code></dd>
+        <dt>facilitator</dt><dd><code>https://facilitator.payai.network</code></dd>
+      </dl>
+    </div>
+  </div>
+  <p style="font-size:.9rem;color:var(--muted)">A rail with no configured address is dropped from
+  the challenge instead of failing the request, so a single-rail deployment is a one-line change.</p>
+
+  <h2>How a paid call works</h2>
+  <div class="flow">
+    <div class="step"><b>1. Request</b>POST /pools/:id/pay</div>
+    <div class="arrow">&rarr;</div>
+    <div class="step"><b>2. 402</b>accepts[]: Base <em>and</em> Solana, same price</div>
+    <div class="arrow">&rarr;</div>
+    <div class="step"><b>3. Pay</b>pick a rail, sign, send X-PAYMENT</div>
+    <div class="arrow">&rarr;</div>
+    <div class="step"><b>4. 200</b>signed receipt in-body + X-PAYMENT-RESPONSE</div>
+  </div>
+
+  <h2>Quickstart: full agent flow</h2>
+  <pre><code>PRIVATE_KEY=0x...   # wallet with Base Sepolia USDC (faucet.circle.com)
+npm run client       # create pool → pay shares → fetch signed funded proof</code></pre>
+
+  <p>Humans use the same server: <code>public/index.html</code> is a working split-the-bill page
+  built on the drop-in <code>@three-ws/x402-payment-modal</code>: create a pool, copy the join
+  link, everyone pays their share in a browser. Because the challenge carries both rails, the
+  modal offers EVM wallets <em>and</em> Phantom.</p>
+
+  <footer>Questions: <a href="mailto:nichxbt@gmail.com">nichxbt@gmail.com</a> | Apache-2.0 | Part of the <a href="https://github.com/nirholas/x402-suite">x402 Suite</a> |
+  Built on <a href="https://x402.org">x402</a></footer>
+</main>
+</body>
+</html>

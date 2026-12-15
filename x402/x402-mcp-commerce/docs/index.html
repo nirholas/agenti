@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>x402-mcp-commerce: MCP server that lets AI agents buy from x402 merchants under spending caps</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="favicon.svg">
+<link rel="canonical" href="https://nirholas.github.io/x402-mcp-commerce/">
+<meta name="description" content="x402-mcp-commerce is an MCP server (stdio) that exposes merchant HTTP routes as tools and pays each call in USDC over x402 on Base or Solana, under per-call, per-session and call-count caps the model cannot change. Twelve commerce tools plus spending_report. No hosted merchants ship; the default registry targets localhost.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="x402-mcp-commerce">
+<meta property="og:title" content="x402-mcp-commerce: MCP server that lets AI agents buy from x402 merchants under spending caps">
+<meta property="og:description" content="x402-mcp-commerce is an MCP server (stdio) that exposes merchant HTTP routes as tools and pays each call in USDC over x402 on Base or Solana, under per-call, per-session and call-count caps the model cannot change. Twelve commerce tools plus spending_report. No hosted merchants ship; the default registry targets localhost.">
+<meta property="og:url" content="https://nirholas.github.io/x402-mcp-commerce/">
+<meta property="og:image" content="https://nirholas.github.io/x402-mcp-commerce/og.svg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="x402-mcp-commerce: MCP server that lets AI agents buy from x402 merchants under spending caps">
+<meta name="twitter:description" content="x402-mcp-commerce is an MCP server (stdio) that exposes merchant HTTP routes as tools and pays each call in USDC over x402 on Base or Solana, under per-call, per-session and call-count caps the model cannot change. Twelve commerce tools plus spending_report. No hosted merchants ship; the default registry targets localhost.">
+<meta name="twitter:image" content="https://nirholas.github.io/x402-mcp-commerce/og.svg">
+<link rel="alternate" type="text/plain" href="llms.txt" title="For language models">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"x402-mcp-commerce","description":"x402-mcp-commerce is an MCP server (stdio) that exposes merchant HTTP routes as tools and pays each call in USDC over x402 on Base or Solana, under per-call, per-session and call-count caps the model cannot change. Twelve commerce tools plus spending_report. No hosted merchants ship; the default registry targets localhost.","url":"https://nirholas.github.io/x402-mcp-commerce/","codeRepository":"https://github.com/nirholas/x402-mcp-commerce","programmingLanguage":"TypeScript","runtimePlatform":"Node.js","license":"https://www.apache.org/licenses/LICENSE-2.0","author":{"@type":"Person","name":"nirholas","url":"https://github.com/nirholas"},"keywords":"x402, MCP server, model context protocol, agentic commerce, AI agent payments, USDC, Base, Solana, spending caps, HTTP 402"}</script>
+<style>
+  :root {
+    --accent: #0052ff;
+    --bg: #ffffff; --fg: #0b0e14; --muted: #5a6270; --card: #f5f7fa; --border: #e3e7ee;
+    --code-bg: #0b0e14; --code-fg: #e6e9f0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b0e14; --fg: #e6e9f0; --muted: #98a1b3; --card: #141a26; --border: #232b3b;
+            --code-bg: #05070c; --code-fg: #dfe4ee; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         background: var(--bg); color: var(--fg); line-height: 1.6; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; }
+  header { padding: 72px 0 40px; text-align: center; }
+  .badge { display: inline-block; font-size: 13px; font-weight: 600; color: var(--accent);
+           border: 1px solid var(--accent); border-radius: 999px; padding: 2px 12px; margin-bottom: 18px; }
+  h1 { font-size: clamp(30px, 6vw, 44px); margin: 0 0 12px; letter-spacing: -0.02em; }
+  .tag { color: var(--muted); font-size: 18px; max-width: 640px; margin: 0 auto 26px; }
+  .install { display: inline-block; background: var(--code-bg); color: var(--code-fg); border-radius: 10px;
+             padding: 12px 20px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px;
+             max-width: 100%; overflow-x: auto; }
+  .btns { margin-top: 22px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn { text-decoration: none; font-weight: 600; padding: 10px 20px; border-radius: 10px; font-size: 15px; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.ghost { border: 1px solid var(--border); color: var(--fg); }
+  section { padding: 34px 0; border-top: 1px solid var(--border); }
+  h2 { font-size: 24px; margin: 0 0 18px; letter-spacing: -0.01em; }
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; }
+  td code, li code, p code { background: var(--card); border: 1px solid var(--border); border-radius: 6px;
+             padding: 1px 6px; font-size: 13px; font-family: ui-monospace, Menlo, Consolas, monospace;
+             overflow-wrap: anywhere; }
+  .price { color: var(--accent); font-weight: 700; white-space: nowrap; }
+  pre { background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 18px;
+        overflow-x: auto; font-size: 13.5px; font-family: ui-monospace, Menlo, Consolas, monospace; line-height: 1.55; }
+  .flow { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
+  .step { flex: 1 1 180px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .step .n { color: var(--accent); font-weight: 800; font-size: 13px; letter-spacing: 0.08em; }
+  .step h3 { margin: 6px 0 6px; font-size: 16px; }
+  .step p { margin: 0; color: var(--muted); font-size: 14px; }
+  .links a { color: var(--accent); text-decoration: none; font-weight: 600; }
+  footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; text-align: center; border-top: 1px solid var(--border); }
+  footer a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="badge">x402 · USDC on Base <em style="font-style:normal;opacity:.6">+</em> Solana</span>
+    <h1>x402-mcp-commerce</h1>
+    <p class="tag">Give a model a wallet, a spending cap, and twelve merchants. Each tool call pays an upstream x402 route and hands back the artifact — with the receipt attached.</p>
+    <span class="install">git clone https://github.com/nirholas/x402-mcp-commerce &amp;&amp; npm install &amp;&amp; npm run mcp</span>
+    <div class="btns">
+      <a class="btn primary" href="https://github.com/nirholas/x402-mcp-commerce">GitHub</a>
+      <a class="btn ghost" href="tutorial.md">Tutorial</a>
+      <a class="btn ghost" href="api.md">API reference</a>
+      <a class="btn ghost" href="agents.md">For AI agents</a>
+    </div>
+  </header>
+
+  <section>
+    <h2>Pricing</h2>
+    <div class="tablewrap"><table>
+      <tr><th>Route</th><th>Price</th><th>What you get back</th></tr>
+      <tr><td><code>MCP: <code>book_table</code>, <code>search_flights</code>, <code>buy_item</code>, <code>check_weather</code>, …</code></td><td class="price">upstream</td><td>The merchant's artifact plus the decoded payment receipt and the exact price paid. Twelve tools, generated from <code>config/tools.json</code>.</td></tr>
+      <tr><td><code>MCP: <code>list_commerce_tools</code> · <code>spending_report</code> · <code>discover_service</code></code></td><td class="price">free</td><td>What this agent can do, what it has spent, and any x402 service's manifest.</td></tr>
+      <tr><td><code>GET /attest</code></td><td class="price">$0.001</td><td>Signed attestation of the tool registry, payment rails, spending caps and remaining budget — proof of what this agent can spend, without taking its word for it.</td></tr>
+      <tr><td><code>GET /tools · GET /ledger · POST /tools/:name · POST /verify</code></td><td class="price">free</td><td>The registry, the spending ledger, an HTTP bridge for non-MCP agents, and signature verification.</td></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>How x402 works here</h2>
+    <div class="flow">
+      <div class="step"><span class="n">1 · 402</span><h3>Request</h3><p>Call a paid route. The server answers <code>402 Payment Required</code> with an <code>accepts</code> array holding both rails.</p></div>
+      <div class="step"><span class="n">2 · Sign</span><h3>Pay</h3><p>The 402 offers <strong>two rails</strong> — USDC on Base and USDC on Solana. This server picks one per call: from config, from a per-tool override, or from the model itself.</p></div>
+      <div class="step"><span class="n">3 · Settle</span><h3>Verify</h3><p>That rail's facilitator verifies and settles on-chain. The server holds no key and pays no gas.</p></div>
+      <div class="step"><span class="n">4 · 200</span><h3>Artifact</h3><p>The merchant's artifact comes back in the tool result, with the settlement receipt and the exact price beside it.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Quickstart</h2>
+    <pre>npm install
+npm run mcp                                   # the MCP server, over stdio
+npm run dev                                   # the inspector on :4039
+
+# rehearse the whole toolbox against the sandbox for a fraction of a cent
+X402_TOOLS_CONFIG=./config/tools.sandbox.json npx tsx examples/agent-client.ts</pre>
+  </section>
+
+  <section>
+    <h2>Payment rails</h2>
+    <div class="tablewrap"><table>
+      <tr><th>Rail</th><th>Network</th><th>Asset</th><th>Pays to</th><th>Facilitator</th></tr>
+      <tr><td>EVM</td><td><code>base-sepolia</code> (default) · <code>base</code></td><td>USDC</td><td><code>0x40252CFDF8B20Ed757D61ff157719F33Ec332402</code></td><td><code>x402.org/facilitator</code></td></tr>
+      <tr><td>Solana</td><td><code>solana</code> (default) · <code>solana-devnet</code></td><td>USDC</td><td><code>WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW</code></td><td><code>facilitator.payai.network</code></td></tr>
+    </table></div>
+    <p>Both entries appear in every 402. <strong>Pay in USDC on Base or Solana — your client picks the rail.</strong> Set <code>PAY_TO_ADDRESS</code> / <code>SOLANA_PAY_TO_ADDRESS</code> to receive the funds yourself.</p>
+  </section>
+  <section>
+    <h2>Choosing a rail</h2>
+    <p>Every suite merchant offers USDC on Base <em>and</em> USDC on Solana in the same 402. Which one gets signed is layered — later wins:</p>
+    <div class="tablewrap"><table>
+      <tr><th>Layer</th><th>Where</th><th>Example</th></tr>
+      <tr><td>Registry default</td><td><code>config/tools.json</code> → <code>defaults.rail</code></td><td><code>"rail": "auto"</code></td></tr>
+      <tr><td>Server-wide</td><td>environment</td><td><code>X402_RAIL=solana</code></td></tr>
+      <tr><td>Per tool, in config</td><td>the tool's <code>rail</code> field</td><td><code>"rail": "evm"</code></td></tr>
+      <tr><td>Per tool, from env</td><td>environment</td><td><code>X402_RAIL_BOOK_TABLE=evm</code></td></tr>
+      <tr><td>Per call</td><td>the model</td><td><code>book_table({…, rail: "solana"})</code></td></tr>
+    </table></div>
+    <p><code>auto</code> takes a rail this process holds a key for, EVM first. If a chosen rail isn't in the upstream's <code>accepts</code>, the call fails with <code>RAIL_UNAVAILABLE</code> rather than quietly paying on the other one.</p>
+  </section>
+
+  <section>
+    <h2>Spending caps</h2>
+    <p>Checked <strong>before</strong> any payment is signed, against the real price in the upstream's 402 — so a runaway loop stops at the ledger, not at the chain.</p>
+    <div class="tablewrap"><table>
+      <tr><th>Env</th><th>Default</th><th>Meaning</th></tr>
+      <tr><td><code>MAX_PER_CALL_USD</code></td><td><code>0.05</code></td><td>Most this agent will pay for any single tool call.</td></tr>
+      <tr><td><code>MAX_SESSION_USD</code></td><td><code>1</code></td><td>Total this process may spend before it refuses.</td></tr>
+      <tr><td><code>MAX_CALLS</code></td><td><code>200</code></td><td>Total paid calls this process may make.</td></tr>
+      <tr><td><code>ALLOWED_TOOLS</code></td><td><em>all</em></td><td>Comma-separated allowlist.</td></tr>
+    </table></div>
+    <p>A blocked call returns the cap that stopped it and the current spending state, so the model can explain itself — or escalate to a human with <a href="https://github.com/nirholas/x402-approval-page">x402-approval-page</a>.</p>
+  </section>
+
+
+  <section class="links">
+    <h2>Discovery</h2>
+    <p>Agents find this service via <a href="https://github.com/nirholas/x402-mcp-commerce/blob/main/skill.md">skill.md</a> and the machine-readable <a href="https://github.com/nirholas/x402-mcp-commerce/blob/main/public/.well-known/x402">/.well-known/x402</a> manifest — indexable by x402scan.com, the x402 Bazaar, and agentic.market. Questions: <a href="mailto:nichxbt@gmail.com">nichxbt@gmail.com</a>.</p>
+  </section>
+
+  <footer>
+    Part of the <a href="https://github.com/nirholas/x402-suite">x402 Suite</a> · Apache-2.0 · Built on <a href="https://x402.org">x402</a>
+  </footer>
+</div>
+</body>
+</html>

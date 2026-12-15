@@ -1,0 +1,40 @@
+// Cloudflare Worker: site + REST + MCP + x402. Every binding is optional:
+// without CATALOG the Worker sweeps facilitators live (bounded by LIVE_MAX_ITEMS) and
+// memoizes per isolate; with CATALOG the cron keeps a snapshot in KV and requests
+// never wait on a facilitator. See README "Scaling".
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "x402-providers",
+	"main": "src/worker.js",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": ["nodejs_compat"],
+	"workers_dev": true,
+	"observability": { "enabled": true },
+	"assets": {
+		"directory": "./public",
+		"binding": "ASSETS",
+		"not_found_handling": "404-page",
+		"run_worker_first": ["/mcp", "/v1/*", "/api", "/api/*", "/openapi.json", "/health", "/.well-known/mcp/*", "/.well-known/mcp.json", "/.well-known/x402", "/admin/*"]
+	},
+	// Snapshot refresh. Sweeping ~1000 listings per facilitator needs more CPU than the
+	// Workers Free plan allows; on Free, refresh from any machine instead:
+	//   npx @nirholas/x402-providers snapshot --kv   (CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, CATALOG_KV_ID)
+	"triggers": { "crons": ["*/10 * * * *"] },
+	"vars": {
+		"CATALOG_TTL_SECONDS": "60",
+		"LIVE_MAX_ITEMS": "200",
+		"SNAPSHOT_MAX_ITEMS": "1000"
+		// "X402_FACILITATORS": "https://facilitator.payai.network,https://api.cdp.coinbase.com/platform/v2/x402",
+		// "CATALOG_URL": "https://x402-bazaar.nirholas-api.workers.dev/api/catalog.json",  share one sweep across deployments
+		// "PAYTO_BASE": "0x…", "PAYTO_SOLANA": "…"   receive x402 payments past the free tier
+	}
+	// "kv_namespaces": [
+	//   { "binding": "CATALOG", "id": "<kv id>" },     catalog snapshot (written by the cron / snapshot --kv)
+	//   { "binding": "API_KEYS", "id": "<kv id>" }     agent-api-kit API keys
+	// ],
+	// "ratelimits": [
+	//   { "name": "FREE_LIMITER", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } },
+	//   { "name": "TRIAL_LIMITER", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } },
+	//   { "name": "KEY_LIMITER", "namespace_id": "1003", "simple": { "limit": 600, "period": 60 } }
+	// ]
+}

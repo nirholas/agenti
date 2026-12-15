@@ -1,0 +1,38 @@
+{
+  "name": "hood402-facilitator",
+  "version": "0.1.0",
+  "description": "Self-hostable x402 facilitator for USDG on Robinhood Chain — verify + settle endpoints, idempotent SQLite ledger, metrics. Built on the hood402 protocol package.",
+  "keywords": ["x402", "facilitator", "robinhood-chain", "usdg", "eip-3009"],
+  "license": "SEE LICENSE IN ../LICENSE",
+  "author": "nirholas (https://x.com/nichxbt)",
+  "type": "module",
+  "engines": {
+    "node": "^22.20.0 || >=24.5.0"
+  },
+  "bin": {
+    "hood402-facilitator": "./dist/index.js"
+  },
+  "main": "./dist/server.js",
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx watch src/index.ts",
+    "start": "node --no-warnings=ExperimentalWarning dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "hood402": "file:..",
+    "viem": "^2.58.10"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "tsx": "^4.19.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

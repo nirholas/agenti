@@ -1,0 +1,18 @@
+---
+description: x402 Strip Club repository rules (layout, x402 payments, assets, MCP)
+globs:
+alwaysApply: true
+---
+
+Read AGENTS.md at the repository root before changing code; it is the source of truth. Key rules:
+
+- ES modules, tabs, single quotes, Node 22+. No new runtime dependencies: server and MCP use `node:` built-ins; `@solana/web3.js` / `@solana/spl-token` are imported lazily only where a transaction is built.
+- `shared/` is isomorphic (no `node:` imports, no DOM). USDC amounts are atomics strings; use `shared/money.js`, never floats.
+- The HTTP API exists in three places that must stay in step: `server/app.mjs`, the Vite dev middleware, `src/static-api/`. The spec is `docs/api.md` + `docs/payments-x402.md`.
+- Payment verification (`server/x402/`) is security code: never loosen checks; every change needs a test with a real signed transaction.
+- The remote MCP endpoint (`server/mcp/http.mjs`) never signs or pays. Only the stdio server (`bin/mcp.mjs`) pays, within spend caps.
+- Assets: commercial-compatible license + a row in the adjacent `LICENSES.md`; credit CC BY on screen; generated assets change via `scripts/build-club-*.mjs`.
+- Avatars never freeze in bind pose / T-pose (`src/animation-arm-relax.js`, `src/canonical-clip-gate.js`).
+- Dancers are 1 Nyx, 2 Ari, 3 Sable. Content stays non-explicit.
+- Never write build output or caches into the repo (`node_modules`, `dist*`, `_site` are symlinks to scratch on the maintainer's machine).
+- Before finishing: `npm run check` and `npm test`. After editing docs: `npm run build:llms`.

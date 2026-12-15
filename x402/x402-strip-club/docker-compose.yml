@@ -1,0 +1,42 @@
+# x402 Strip Club with Postgres.
+#
+#   cp .env.example .env    # edit: CLUB_PAYMENTS, CLUB_PAY_TO, SOLANA_RPC_URL ...
+#   docker compose up -d --build
+#   open http://localhost:8787
+
+services:
+  club:
+    build: .
+    image: x402-strip-club:latest
+    restart: unless-stopped
+    # The server drains for up to 70 s so a payment mid-settlement can confirm.
+    stop_grace_period: 75s
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://club:${POSTGRES_PASSWORD:-club}@db:5432/club
+      CLUB_TRUST_PROXY: ${CLUB_TRUST_PROXY:-0}
+    ports:
+      - "${PORT:-8787}:8787"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: club
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-club}
+      POSTGRES_DB: club
+    volumes:
+      - club-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U club -d club"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  club-db:

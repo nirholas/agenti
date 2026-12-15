@@ -1,0 +1,91 @@
+{
+  "name": "@nirholas/x402-arbitrage",
+  "version": "1.0.1",
+  "description": "Arbitrage is the price tape for paid agent APIs. Listings across every x402 facilitator are clustered by capability and intent, the spread is computed, and a clear verdict comes back: pay cheapest, avoid the rest. Agents stop overpaying, and builders see where the market is mispriced.",
+  "keywords": [
+    "x402",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "ai-agents",
+    "agentic-commerce",
+    "agent-payments",
+    "paid-api",
+    "usdc",
+    "stablecoin",
+    "micropayments",
+    "http-402",
+    "base",
+    "solana",
+    "cloudflare-workers",
+    "three-ws",
+    "x402-arbitrage",
+    "arbitrage",
+    "price-comparison",
+    "api-pricing",
+    "api-price-comparison",
+    "cheapest-paid-api",
+    "mcp-tool-pricing",
+    "agent-cost-optimization",
+    "claude",
+    "cursor",
+    "chatgpt",
+    "gemini",
+    "agent-tools"
+  ],
+  "homepage": "https://three.ws/arbitrage",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nirholas/x402-arbitrage.git"
+  },
+  "bugs": "https://github.com/nirholas/x402-arbitrage/issues",
+  "license": "Apache-2.0",
+  "author": "nirholas (https://github.com/nirholas)",
+  "funding": "https://three.ws",
+  "type": "module",
+  "main": "./src/core/catalog.js",
+  "exports": {
+    ".": "./src/core/catalog.js",
+    "./analysis": "./src/core/analysis.js",
+    "./source": "./src/core/source.js",
+    "./rest": "./src/core/rest.js",
+    "./server": "./src/server.js",
+    "./worker": "./src/worker.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "x402-arbitrage": "bin/cli.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "public",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "llms.txt",
+    "server.json"
+  ],
+  "mcpName": "io.github.nirholas/x402-arbitrage",
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "node bin/cli.js serve",
+    "mcp": "node bin/cli.js",
+    "snapshot": "node bin/cli.js snapshot --out catalog.json",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "lint": "node scripts/lint.mjs",
+    "check": "node scripts/lint.mjs && node --test test/*.test.js && npm pack --dry-run --silent",
+    "doctor": "node bin/cli.js doctor"
+  },
+  "dependencies": {
+    "@nirholas/agent-api-kit": "^0.4.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

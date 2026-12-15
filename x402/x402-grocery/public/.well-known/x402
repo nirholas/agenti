@@ -1,0 +1,316 @@
+{
+  "x402Version": 1,
+  "name": "x402-grocery",
+  "description": "Real grocery product search and cart building over the Kroger API, priced per operation",
+  "homepage": "https://nirholas.github.io/x402-grocery/",
+  "repository": "https://github.com/nirholas/x402-grocery",
+  "contact": "nichxbt@gmail.com",
+  "documentation": "https://nirholas.github.io/x402-grocery/api",
+  "skill": "https://github.com/nirholas/x402-grocery/blob/main/skill.md",
+  "openapi": "https://github.com/nirholas/x402-grocery/blob/main/openapi.json",
+  "resources": [
+    {
+      "resource": "GET /products",
+      "description": "Search grocery products with prices, promos, aisle locations and stock levels.",
+      "price": "$0.002",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "base-sepolia",
+          "asset": "USDC",
+          "assetAddress": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+          "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
+          "maxAmountRequired": "2000"
+        },
+        {
+          "scheme": "exact",
+          "network": "solana",
+          "asset": "USDC",
+          "assetAddress": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
+          "maxAmountRequired": "2000",
+          "extra": {
+            "feePayer": "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4",
+            "decimals": 6
+          }
+        }
+      ],
+      "network": "base-sepolia",
+      "asset": "USDC",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "productId": {
+                  "type": "string"
+                },
+                "upc": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "brand": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "object",
+                  "properties": {
+                    "regular": {
+                      "type": "number"
+                    },
+                    "promo": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "aisle": {
+                  "type": "string"
+                },
+                "stockLevel": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "payment": {
+            "type": "object",
+            "properties": {
+              "success": {
+                "type": "boolean"
+              },
+              "rail": {
+                "type": "string"
+              },
+              "network": {
+                "type": "string"
+              },
+              "transaction": {
+                "type": "string"
+              },
+              "payer": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "string"
+              },
+              "asset": {
+                "type": "string"
+              },
+              "resource": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "resource": "POST /cart",
+      "description": "Build a fully priced cart from a shopping list, substituting out-of-stock items.",
+      "price": "$0.005",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "base-sepolia",
+          "asset": "USDC",
+          "assetAddress": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+          "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
+          "maxAmountRequired": "5000"
+        },
+        {
+          "scheme": "exact",
+          "network": "solana",
+          "asset": "USDC",
+          "assetAddress": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
+          "maxAmountRequired": "5000",
+          "extra": {
+            "feePayer": "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4",
+            "decimals": 6
+          }
+        }
+      ],
+      "network": "base-sepolia",
+      "asset": "USDC",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "cartId": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "builtAt": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "requested": {
+                  "type": "object",
+                  "properties": {
+                    "query": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "matched": {
+                  "type": "object",
+                  "properties": {
+                    "productId": {
+                      "type": "string"
+                    },
+                    "upc": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "brand": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "string"
+                    },
+                    "price": {
+                      "type": "object",
+                      "properties": {
+                        "regular": {
+                          "type": "number"
+                        },
+                        "promo": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "aisle": {
+                      "type": "string"
+                    },
+                    "stockLevel": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "substituted": {
+                  "type": "boolean"
+                },
+                "substitutionNote": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "unitPrice": {
+                  "type": "number"
+                },
+                "lineTotal": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "itemCount": {
+                "type": "integer"
+              },
+              "matchedLines": {
+                "type": "integer"
+              },
+              "unmatchedLines": {
+                "type": "integer"
+              },
+              "substitutedLines": {
+                "type": "integer"
+              },
+              "subtotal": {
+                "type": "number"
+              },
+              "estimatedTax": {
+                "type": "number"
+              },
+              "estimatedTotal": {
+                "type": "number"
+              }
+            }
+          },
+          "payment": {
+            "type": "object",
+            "properties": {
+              "success": {
+                "type": "boolean"
+              },
+              "rail": {
+                "type": "string"
+              },
+              "network": {
+                "type": "string"
+              },
+              "transaction": {
+                "type": "string"
+              },
+              "payer": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "string"
+              },
+              "asset": {
+                "type": "string"
+              },
+              "resource": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "free": [
+    {
+      "resource": "GET /health",
+      "description": "Liveness, active data source, and configured payment rails"
+    },
+    {
+      "resource": "GET /.well-known/x402",
+      "description": "This manifest"
+    }
+  ]
+}

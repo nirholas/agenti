@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>x402-approval-page — human-in-the-loop checkout</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/favicon.svg">
+<meta name="description" content="Human-in-the-loop checkout: agent requests approval above its cap, human pays via the drop-in modal, agent fetches the signed outcome">
+<meta property="og:type" content="website">
+<meta property="og:title" content="x402-approval-page — human-in-the-loop checkout">
+<meta property="og:description" content="Human-in-the-loop checkout: agent requests approval above its cap, human pays via the drop-in modal, agent fetches the signed outcome">
+<meta property="og:image" content="/og.svg">
+<meta property="og:url" content="https://nirholas.github.io/x402-approval-page/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="x402-approval-page — human-in-the-loop checkout">
+<meta name="twitter:description" content="Human-in-the-loop checkout: agent requests approval above its cap, human pays via the drop-in modal, agent fetches the signed outcome">
+<meta name="twitter:image" content="/og.svg">
+<style>
+  :root {
+    --accent: #0052ff;
+    --bg: #ffffff; --fg: #0b0e14; --muted: #5a6270; --card: #f5f7fa; --border: #e3e7ee;
+    --code-bg: #0b0e14; --code-fg: #e6e9f0; --ok: #1a7f4b; --warn: #b45309; --bad: #b91c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b0e14; --fg: #e6e9f0; --muted: #98a1b3; --card: #141a26; --border: #232b3b;
+            --code-bg: #05070c; --code-fg: #dfe4ee; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         background: var(--bg); color: var(--fg); line-height: 1.6; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 20px 80px; }
+  header { padding: 56px 0 24px; text-align: center; }
+  .badge { display: inline-block; font-size: 13px; font-weight: 600; color: var(--accent);
+           border: 1px solid var(--accent); border-radius: 999px; padding: 2px 12px; margin-bottom: 16px; }
+  h1 { font-size: clamp(28px, 6vw, 38px); margin: 0 0 10px; letter-spacing: -0.02em; }
+  .tag { color: var(--muted); font-size: 17px; max-width: 600px; margin: 0 auto; }
+  h2 { font-size: 21px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
+  section { padding: 30px 0; border-top: 1px solid var(--border); }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 3px;
+          text-transform: uppercase; letter-spacing: .04em; }
+  input, textarea { width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border);
+                    background: var(--bg); color: var(--fg); font: inherit; font-size: 14px; }
+  textarea { min-height: 62px; resize: vertical; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row > div { flex: 1 1 200px; }
+  button.primary { margin-top: 18px; width: 100%; background: var(--accent); color: #fff; border: 0;
+                   border-radius: 10px; padding: 12px 18px; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
+  button.primary:hover { filter: brightness(1.1); }
+  pre { background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 16px; overflow-x: auto;
+        font-size: 12.5px; font-family: ui-monospace, Menlo, Consolas, monospace; line-height: 1.5; }
+  .out { margin-top: 20px; }
+  .out:empty { display: none; }
+  .link { display: block; margin-top: 12px; padding: 14px 16px; border: 1px dashed var(--accent);
+          border-radius: 10px; text-align: center; font-weight: 700; text-decoration: none; color: var(--accent); }
+  .flow { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+  .step { flex: 1 1 150px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .step .n { color: var(--accent); font-weight: 800; font-size: 12px; letter-spacing: .08em; }
+  .step h3 { margin: 5px 0 5px; font-size: 15px; }
+  .step p { margin: 0; color: var(--muted); font-size: 13.5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .pill { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 9px; white-space: nowrap; }
+  .pill.pending { color: var(--warn); border: 1px solid var(--warn); }
+  .pill.approved { color: var(--ok); border: 1px solid var(--ok); }
+  .pill.declined, .pill.expired { color: var(--bad); border: 1px solid var(--bad); }
+  .note { color: var(--muted); font-size: 14px; }
+  .note code, td code { background: var(--card); border: 1px solid var(--border); border-radius: 6px;
+                        padding: 1px 6px; font-size: 12.5px; overflow-wrap: anywhere; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="badge">x402 · USDC on Base <em style="font-style:normal;opacity:.6">+</em> Solana</span>
+    <h1>When the agent needs a grown-up</h1>
+    <p class="tag">An agent hits its spending cap, opens an approval request, and sends a person a link. The human pays with their own wallet — that payment <em>is</em> the approval — and the agent fetches the signed grant.</p>
+  </header>
+
+  <section>
+    <h2>The flow</h2>
+    <div class="flow">
+      <div class="step"><span class="n">1 · ASK</span><h3>Agent</h3><p><code>POST /requests</code> — free. It gets back a link and a poll URL.</p></div>
+      <div class="step"><span class="n">2 · SEE</span><h3>Human</h3><p>Opens the link. Sees who is asking, for what, how much, and why.</p></div>
+      <div class="step"><span class="n">3 · PAY</span><h3>Human</h3><p>Approves through the modal — Base or Solana, their wallet, their choice.</p></div>
+      <div class="step"><span class="n">4 · READ</span><h3>Agent</h3><p><code>GET /requests/:id</code> — $0.001 a look. Signed grant + on-chain receipt.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Try it</h2>
+    <p class="sub">Play the agent: open a request, then follow the link and play the human. Nothing here is a mock — the approval page runs a real dual-rail 402.</p>
+
+    <div class="card">
+      <div class="row">
+        <div><label for="agent">Agent</label><input id="agent" value="Travel concierge"></div>
+        <div><label for="merchant">Merchant</label><input id="merchant" value="Chez x402"></div>
+      </div>
+      <div class="row">
+        <div><label for="amount">Amount (USDC)</label><input id="amount" type="number" step="0.001" min="0.001" value="0.05"></div>
+        <div><label for="ttl">Expires in (minutes)</label><input id="ttl" type="number" min="1" value="60"></div>
+      </div>
+      <label for="description">What it wants to buy</label>
+      <input id="description" value="Table for 4, Friday 19:00, window seat">
+      <label for="resource">Resource (optional)</label>
+      <input id="resource" value="POST https://tablebook.example.com/book">
+      <label for="reason">Why it can't decide alone</label>
+      <textarea id="reason">This booking is $0.05 and my per-call cap is $0.01. The party size changed from 2 to 4, so I need a human to confirm the larger spend.</textarea>
+      <button class="primary" id="create">Open the approval request</button>
+    </div>
+
+    <div class="out" id="out"></div>
+  </section>
+
+  <section>
+    <h2>Recent requests</h2>
+    <p class="sub">Everything opened on this deployment. Follow a pending one to approve or decline it.</p>
+    <div style="overflow-x:auto"><table id="table">
+      <tr><th>Request</th><th>Amount</th><th>Merchant</th><th>Status</th></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Why the payment is the approval</h2>
+    <p class="note">A separate "approved" flag would leave two things to reconcile: a decision, and money that may or may not have moved. Here there is one event. The human's payment settles on-chain, and the same response hands back a signed grant — decision, amount, merchant, timestamp, transaction hash — that the agent can present as proof a person authorized this specific purchase for this specific amount.</p>
+    <p class="note">The checkout is <a href="https://www.npmjs.com/package/@three-ws/x402-payment-modal">@three-ws/x402-payment-modal</a>, loaded from the CDN. It reads the dual-rail 402 and drives Phantom for Solana or an EVM wallet for Base. Its <strong>SIWX re-entry</strong> means someone who approves several of these a day signs in once instead of every time, and its <strong>client-side spending caps</strong> give the human the same kind of guardrail the agent has.</p>
+    <p class="note">Agents skip the page entirely: <a href="https://github.com/nirholas/x402-approval-page/blob/main/skill.md">skill.md</a> and <a href="/.well-known/x402">/.well-known/x402</a>.</p>
+  </section>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[<&]/g, (c) => ({ "<": "&lt;", "&": "&amp;" })[c]);
+
+  async function refresh() {
+    try {
+      const { requests } = await (await fetch("/requests?limit=15")).json();
+      const rows = requests.map((r) =>
+        `<tr>
+           <td><a href="/a/${esc(r.requestId)}"><code>${esc(r.requestId)}</code></a><br><span style="color:var(--muted);font-size:13px">${esc(r.description)}</span></td>
+           <td>$${Number(r.amountUsd).toFixed(r.amountUsd < 0.01 ? 6 : 2)}</td>
+           <td>${esc(r.merchant)}</td>
+           <td><span class="pill ${esc(r.decision)}">${esc(r.decision)}</span></td>
+         </tr>`).join("");
+      $("table").innerHTML =
+        '<tr><th>Request</th><th>Amount</th><th>Merchant</th><th>Status</th></tr>' +
+        (rows || '<tr><td colspan="4" style="color:var(--muted)">Nothing yet — open one above.</td></tr>');
+    } catch { /* the table is a nicety, not a dependency */ }
+  }
+
+  $("create").addEventListener("click", async () => {
+    const body = {
+      agent: $("agent").value,
+      merchant: $("merchant").value,
+      description: $("description").value,
+      resource: $("resource").value,
+      reason: $("reason").value,
+      amountUsd: Number($("amount").value),
+      expiresInSeconds: Math.max(60, Number($("ttl").value) * 60),
+    };
+    const res = await fetch("/requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const out = await res.json();
+    if (!res.ok) {
+      $("out").innerHTML = '<pre>' + esc(JSON.stringify(out, null, 2)) + '</pre>';
+      return;
+    }
+    $("out").innerHTML =
+      '<a class="link" href="' + esc(out.links.approvalUrl) + '">Open the approval page →</a>' +
+      '<p class="note" style="margin-top:14px">This is what the agent got back. Send <code>approvalUrl</code> to a human; poll <code>pollUrl</code> for the outcome. Keep <code>agentToken</code> — it is shown once.</p>' +
+      '<pre>' + esc(JSON.stringify(out, null, 2)) + '</pre>';
+    refresh();
+  });
+
+  refresh();
+  setInterval(refresh, 5000);
+</script>
+</body>
+</html>

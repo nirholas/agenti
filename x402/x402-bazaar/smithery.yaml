@@ -1,0 +1,14 @@
+# Smithery: https://smithery.ai
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      facilitators:
+        type: string
+        description: Comma-separated x402 facilitator base URLs (default PayAI + Coinbase CDP).
+      catalogUrl:
+        type: string
+        description: Optional snapshot URL to read instead of sweeping facilitators.
+  commandFunction: |-
+    (config) => ({ command: 'npx', args: ['-y', '@nirholas/x402-bazaar'], env: { ...(config.facilitators ? { X402_FACILITATORS: config.facilitators } : {}), ...(config.catalogUrl ? { CATALOG_URL: config.catalogUrl } : {}) } })

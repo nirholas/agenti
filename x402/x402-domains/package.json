@@ -1,0 +1,58 @@
+{
+  "name": "x402-domains",
+  "version": "0.1.0",
+  "description": "Live RDAP domain availability and expiry lookups for AI agents, paid per call in USDC on Solana or Base over x402. Keyless upstream.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nirholas/x402-domains"
+  },
+  "homepage": "https://nirholas.github.io/x402-domains/",
+  "keywords": [
+    "x402",
+    "http-402",
+    "micropayments",
+    "usdc",
+    "solana",
+    "base",
+    "ai-agents",
+    "agentic-commerce",
+    "rdap",
+    "whois",
+    "domains",
+    "domain-availability",
+    "express",
+    "typescript",
+    "claude-code-plugin"
+  ],
+  "scripts": {
+    "dev": "tsx src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "client": "tsx examples/agent-client.ts",
+    "test": "node --experimental-transform-types --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "x402": "^1.2.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "viem": "^2.58.10",
+    "x402-fetch": "^1.2.0"
+  },
+  "author": "nirholas <nichxbt@gmail.com>",
+  "overrides": {
+    "decode-uri-component@<=0.5.0": "^0.5.1",
+    "decode-uri-component@<=0.4.2": "^0.5.1",
+    "zod@<4.6.6": "^4.6.6",
+    "uuid@<11.1.1": "^11.1.1",
+    "ws@>=8.0.0 <8.23.0": "^8.23.1",
+    "ws@>=7.0.0 <7.5.14": "^7.5.14"
+  }
+}
