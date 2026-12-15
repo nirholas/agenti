@@ -65,6 +65,7 @@ const BEP20 = '0x55d398326f99059ff775485246999027b3197955'
 /** Valid arguments for every fund-moving tool, as the model would send them. */
 const ARGS: Record<(typeof FUND_MOVING_TOOLS)[number], Record<string, unknown>> = {
   pay: { url: 'https://paid.example/resource', method: 'GET' },
+  send: { to: '0x000000000000000000000000000000000000dEaD', amount: '1', token: 'USDC', chain: 'base' },
   call_mcp_tool: { server_url: 'https://paid.example/mcp', tool: 'lookup' },
   sign_message: { message: 'hello' },
   bnb_transfer: { token_address: BEP20, to: '0x000000000000000000000000000000000000dEaD', amount: '1', decimals: 18 },

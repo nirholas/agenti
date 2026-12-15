@@ -15,6 +15,7 @@ import { z } from 'zod'
 /** Every tool that moves funds or produces a signature. Each one is policy-checked before it runs. */
 export const FUND_MOVING_TOOLS = [
   'pay',
+  'send',
   'call_mcp_tool',
   'sign_message',
   'bnb_transfer',

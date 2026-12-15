@@ -45,6 +45,8 @@ export interface GuardedPayConfig {
 }
 
 export interface GuardedPayOptions extends RequestInit {
+  /** Refuse any option that asks for more than this many atomic units, on top of the budget. */
+  maxAmount?: string | bigint
   approvalId?: string
   category?: string
 }
@@ -75,7 +77,8 @@ export function toCaip2(network: string): string {
  */
 export function createGuardedPay(config: GuardedPayConfig): (url: string, options?: GuardedPayOptions) => Promise<Response> {
   return async (url, options = {}) => {
-    const { approvalId, category, ...init } = options
+    const { approvalId, category, maxAmount, ...init } = options
+    const cap = maxAmount === undefined ? undefined : BigInt(maxAmount)
     const response = await fetch(url, init)
     if (response.status !== 402) return response
 
@@ -104,6 +107,7 @@ export function createGuardedPay(config: GuardedPayConfig): (url: string, option
           throw new Error('this Solana option asks the payer to submit the transfer itself, which guarded pay does not do')
         }
         if (requirements.scheme !== 'exact') throw new Error(`scheme ${requirements.scheme} is not supported by guarded pay`)
+        if (cap !== undefined && BigInt(amount) > cap) throw new Error(`the price ${amount} is over maxAmount ${cap}`)
         amountMicros = await valueOf(config, requirements.asset, amount, network)
         const intent: SpendIntent = {
           agent: config.agent,

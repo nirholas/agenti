@@ -239,7 +239,7 @@ describe('tool surface', () => {
       'pump_buy',
       'pump_sell',
       'jupiter_swap',
-      'bitrefill_create_invoice',
+      'send',
       'gmgn_copy_trade',
     ]
     const registered = new Map(tools.map((r) => [r.name, r.description]))

@@ -14,10 +14,6 @@ import {
   getTopWallets,
   getWalletTrades,
   isSmartWallet,
-  searchProducts,
-  getFeaturedProducts,
-  createInvoice as bitrefillCreateInvoice,
-  waitForOrder,
   getPrice,
   usdToTokenAmount,
   getVaultBalances,
@@ -32,6 +28,12 @@ import type { EVMWallet, SolanaWallet } from '@agenti/core'
 import { TOOLS as MARKET_TOOLS, createToolContext as createMarketContext, configFromEnv as marketConfigFromEnv, toText as marketToText, clipText as marketClip } from '@agenti/market'
 import { connectMcp, connectPaidMcp } from './paid-mcp.js'
 import { evmKeyParam, mnemonicParam, resolveEvmKey, resolveMnemonic, secretsAllowed, assertMaySurfaceSecrets } from './secrets.js'
+import type { GuardedPayOptions } from '@agenti/treasury'
+import { registerAgentTools } from './agent-tools.js'
+import { serverBudgetFromEnv } from './budget.js'
+import { registerPluginTools } from './plugins.js'
+import type { LoadedPlugins } from './plugins.js'
+import type { ServerBudget } from './budget.js'
 import { FUND_MOVING_TOOLS, PolicyGuard, policyGuardFromEnv, WRAPPED_SOL_MINT, type ActionIntent, type FundMovingTool } from './policy.js'
 
 /** Describe what an action spends: SOL (native or wrapped) counts as SOL, anything else as that token. */
@@ -46,10 +48,17 @@ export interface CreateServerOptions {
    * throws here, so the server never starts unguarded by mistake.
    */
   policy?: PolicyGuard | null
+  /**
+   * Dollar budget. Defaults to AGENTI_BUDGET; pass null to run without one.
+   * Share one instance between servers, so they spend from the same session.
+   */
+  budget?: ServerBudget | null
+  /** From `loadPlugins()`. None by default. */
+  plugins?: LoadedPlugins
 }
 
 /** Wallets for paying x402 challenges, from the server environment. */
-function paymentWallets(evmKeyArg: string | undefined): { evm?: EVMWallet; solana?: SolanaWallet } {
+export function paymentWallets(evmKeyArg: string | undefined): { evm?: EVMWallet; solana?: SolanaWallet } {
   const evmKey = resolveEvmKey(evmKeyArg)
   const solanaHex = process.env['AGENTI_SOLANA_PRIVATE_KEY']
   const wallets: { evm?: EVMWallet; solana?: SolanaWallet } = {}
@@ -71,6 +80,7 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
   })
 
   const guard = options.policy !== undefined ? options.policy : policyGuardFromEnv()
+  const budget = options.budget !== undefined ? options.budget : serverBudgetFromEnv()
   const enforce = (intent: ActionIntent): void => guard?.enforce(intent)
   const fundMoving = new Set<string>(FUND_MOVING_TOOLS)
 
@@ -81,10 +91,11 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
     registeredNames.push(name)
     // Every fund-moving tool passes the tool-level policy check before its
     // handler runs, so a tool cannot skip the policy by forgetting to call it.
-    if (guard && fundMoving.has(name)) {
+    if ((guard || budget) && fundMoving.has(name)) {
       const handler = a[a.length - 1] as (...args: unknown[]) => unknown
       a[a.length - 1] = async (...args: unknown[]) => {
-        guard.enforceTool(name as FundMovingTool)
+        guard?.enforceTool(name as FundMovingTool)
+        budget?.enforceTool(name as FundMovingTool)
         return handler(...args)
       }
     }
@@ -166,8 +177,9 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
             'If the server demands more, the payment is refused before signing. ' +
             'Strongly recommended for autonomous agents.',
         ),
+      approval_id: z.string().optional().describe('Approved request id from request_payment_approval, when the budget asked for a person'),
     },
-    async ({ url, evm_private_key, method, body, max_amount }) => {
+    async ({ url, evm_private_key, method, body, max_amount, approval_id }) => {
       const cap = guard ? guard.paymentCap('pay', max_amount) : max_amount
       const privateKey = resolveEvmKey(evm_private_key)
 
@@ -184,7 +196,9 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       const init: PayOptions = { method }
       if (body) { init.body = body; init.headers = { 'Content-Type': 'application/json' } }
       if (cap) init.maxAmount = cap
-      const response = await agent.pay(url, init)
+      const response = budget
+        ? await budget.pay(agent.wallet, url, { ...init, ...(approval_id ? { approvalId: approval_id } : {}) } as GuardedPayOptions)
+        : await agent.pay(url, init)
 
       const text = await response.text()
       return {
@@ -407,126 +421,6 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
       return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] }
     }
   )
-
-  server.tool(
-    'bitrefill_search',
-    'Search the Bitrefill catalog for gift cards, eSIMs, and mobile top-ups. No API key required.',
-    {
-      query: z.string().describe('Product name or keyword (e.g. "Amazon", "Netflix", "Steam")'),
-      country: z.string().optional().describe('ISO country code to filter results (e.g. "US", "GB")'),
-      type: z
-        .enum(['giftcard', 'esim', 'topup'])
-        .optional()
-        .describe('Product type filter'),
-    },
-    async ({ query, country, type }) => {
-      const config = {
-        apiKey: process.env['BITREFILL_API_KEY'] ?? '',
-        testMode: process.env['BITREFILL_TEST_MODE'] === 'true',
-      }
-      const filters: { country?: string; type?: 'giftcard' | 'esim' | 'topup' } = {}
-      if (country !== undefined) filters.country = country
-      if (type !== undefined) filters.type = type
-      const results = await searchProducts(config, query, filters)
-      return { content: [{ type: 'text', text: JSON.stringify(results, null, 2) }] }
-    }
-  )
-
-  server.tool(
-    'bitrefill_get_featured',
-    'Get featured/popular gift cards and eSIMs for a country. Good for suggesting spending options.',
-    {
-      country: z.string().optional().describe('ISO country code (e.g. "US", "GB"). Defaults to global.'),
-    },
-    async ({ country }) => {
-      const results = await getFeaturedProducts(country)
-      return { content: [{ type: 'text', text: JSON.stringify(results, null, 2) }] }
-    }
-  )
-
-  server.tool(
-    'bitrefill_create_invoice',
-    'Create a Bitrefill invoice for a product. Returns a crypto payment address (USDC by default) that can be passed to the pay tool.',
-    {
-      product_id: z.string().describe('Bitrefill product ID from search results'),
-      value: z.number().positive().describe('Denomination / value to purchase'),
-      delivery_email: z
-        .string()
-        .optional()
-        .describe('Email to deliver redemption code to'),
-      payment_method: z
-        .enum(['bitcoin', 'lightning', 'ethereum', 'usdc', 'tether'])
-        .default('usdc')
-        .describe('Crypto payment method'),
-      api_key: z
-        .string()
-        .optional()
-        .describe('Bitrefill API key — falls back to BITREFILL_API_KEY env var'),
-    },
-    async ({ product_id, value, delivery_email, payment_method, api_key }) => {
-      const config = {
-        apiKey: (api_key ?? process.env['BITREFILL_API_KEY']) as string,
-        testMode: process.env['BITREFILL_TEST_MODE'] === 'true',
-      }
-      if (!config.apiKey) throw new Error('Bitrefill API key required (param or BITREFILL_API_KEY)')
-      const invoiceParams: {
-        productId: string
-        value: number
-        paymentMethod?: 'ethereum' | 'bitcoin' | 'lightning' | 'usdc' | 'tether'
-        deliveryEmail?: string
-      } = { productId: product_id, value }
-      if (payment_method !== undefined) invoiceParams.paymentMethod = payment_method
-      if (delivery_email !== undefined) invoiceParams.deliveryEmail = delivery_email
-      const invoice = await bitrefillCreateInvoice(config, invoiceParams)
-      return { content: [{ type: 'text', text: JSON.stringify(invoice, null, 2) }] }
-    }
-  )
-
-  server.tool(
-    'bitrefill_check_order',
-    'Poll a Bitrefill invoice until it completes and return the redemption code.',
-    {
-      invoice_id: z.string().describe('Invoice ID returned by bitrefill_create_invoice'),
-      timeout_ms: z
-        .number()
-        .int()
-        .positive()
-        .default(300_000)
-        .describe('Max wait time in milliseconds (default 5 minutes)'),
-      api_key: z
-        .string()
-        .optional()
-        .describe('Bitrefill API key — falls back to BITREFILL_API_KEY env var'),
-    },
-    async ({ invoice_id, timeout_ms, api_key }) => {
-      const config = {
-        apiKey: (api_key ?? process.env['BITREFILL_API_KEY']) as string,
-        testMode: process.env['BITREFILL_TEST_MODE'] === 'true',
-      }
-      if (!config.apiKey) throw new Error('Bitrefill API key required (param or BITREFILL_API_KEY)')
-      const order = await waitForOrder(config, invoice_id, { timeoutMs: timeout_ms })
-      return { content: [{ type: 'text', text: JSON.stringify(order, null, 2) }] }
-    }
-  )
-
-  server.tool(
-    'bitrefill_get_categories',
-    'Get available Bitrefill product categories and supported countries.',
-    {
-      country: z.string().optional().describe('Filter categories available in this country (ISO code)'),
-    },
-    async ({ country }) => {
-      const params = country ? `?country=${country}` : ''
-      const res = await fetch(`https://api.bitrefill.com/v2/categories${params}`)
-      if (!res.ok) throw new Error(`Bitrefill ${res.status}: /categories`)
-      const data = await res.json()
-      return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] }
-    }
-  )
-
-  // ---------------------------------------------------------------------------
-  // BNB Chain tools
-  // ---------------------------------------------------------------------------
 
   server.tool(
     'bnb_get_balance',
@@ -1651,6 +1545,23 @@ export function createServer(options: CreateServerOptions = {}): McpServer {
   // Market, news, DeFi, derivatives and on-chain data (@agenti/market).
   // Names already defined above (e.g. search_coins) keep their original handler.
   const marketCtx = createMarketContext(marketConfigFromEnv())
+  if (options.plugins) registerPluginTools(server, options.plugins)
+
+  registerAgentTools(server, {
+    budget,
+    enforce,
+    signer(kind) {
+      const { evm, solana } = paymentWallets(undefined)
+      if (kind === 'evm' ? !evm : !solana) {
+        throw new Error(`Set ${kind === 'evm' ? 'AGENTI_EVM_PRIVATE_KEY' : 'AGENTI_SOLANA_PRIVATE_KEY'} in the MCP server environment`)
+      }
+      return agenti({
+        ...(evm ? { evm: { privateKey: evm.privateKey } } : {}),
+        ...(solana ? { solana: { privateKey: solana.privateKey } } : {}),
+      })
+    },
+  })
+
   const taken = new Set<string>(registeredNames)
   for (const tool of MARKET_TOOLS) {
     if (taken.has(tool.name)) continue
