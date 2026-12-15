@@ -1,14 +1,16 @@
+import { x402Client } from '@x402/core/client'
 import { x402Facilitator } from '@x402/core/facilitator'
-import type { FacilitatorClient } from '@x402/core/server'
+import { x402ResourceServer, type FacilitatorClient } from '@x402/core/server'
 import type { Network } from '@x402/core/types'
-import { toFacilitatorEvmSigner } from '@x402/evm'
+import { toClientEvmSigner, toFacilitatorEvmSigner } from '@x402/evm'
+import { AuthCaptureEvmScheme as ClientScheme } from '@x402/evm/auth-capture/client'
 import { AuthCaptureEvmScheme as FacilitatorScheme } from '@x402/evm/auth-capture/facilitator'
 import { AuthCaptureEvmScheme as ServerScheme, type AuthCaptureLifecycleManager, type AuthorizedPaymentStorage } from '@x402/evm/auth-capture/server'
-import { x402ResourceServer } from '@x402/core/server'
-import { createWalletClient, http, nonceManager, publicActions } from 'viem'
+import { wrapFetchWithPayment } from '@x402/fetch'
+import { createWalletClient, http, nonceManager, publicActions, zeroAddress } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import type { EVMWallet } from '@agenti/core'
-import { assertChain, readerFor } from '../common.js'
+import { assertChain, atomic, readerFor } from '../common.js'
 
 /**
  * Escrow without deploying anything: the official x402 `auth-capture` scheme.
@@ -33,8 +35,8 @@ export interface AuthCaptureSeller {
   server: x402ResourceServer
   /** Captures, voids and refunds authorized payments by their hash. */
   payments: AuthCaptureLifecycleManager
-  /** Route `extra` for one payment: deadlines, and the operator this facilitator submits from. */
-  extra(terms: { captureWithinSeconds: number; refundWithinSeconds: number; now?: number }): Record<string, unknown>
+  /** Route `extra`: how long the seller has to capture, and to refund, counted from each 402. */
+  extra(terms: { captureWithinSeconds: number; refundWithinSeconds: number }): Record<string, unknown>
 }
 
 export async function createAuthCaptureSeller(options: {
@@ -85,22 +87,54 @@ export async function createAuthCaptureSeller(options: {
   return {
     server: new x402ResourceServer(facilitatorClient).register(options.network as Network, scheme),
     payments: scheme.createLifecycleManager(facilitatorClient),
-    extra({ captureWithinSeconds, refundWithinSeconds, now = Math.floor(Date.now() / 1000) }) {
-      if (refundWithinSeconds < captureWithinSeconds) throw new Error('The refund window must not end before the capture window')
+    extra({ captureWithinSeconds, refundWithinSeconds }) {
+      if (captureWithinSeconds <= 0 || refundWithinSeconds < captureWithinSeconds) {
+        throw new Error('The refund window must not end before the capture window')
+      }
       return {
         authCaptureEscrow: AUTH_CAPTURE_ESCROW,
-        captureAuthorizer: account.address,
-        receiverAuthorizer: authorizer.address,
         operatorType: 'delegated',
         paymentFlow: 'escrow',
         captureMode: 'deferred',
-        captureDeadline: now + captureWithinSeconds,
-        refundDeadline: now + refundWithinSeconds,
+        // Relative, so each payment gets its own deadlines counted from its 402.
+        captureDeadlineSeconds: captureWithinSeconds,
+        refundDeadlineSeconds: refundWithinSeconds,
         minFeeBps: 0,
         maxFeeBps: 0,
-        feeRecipient: account.address,
-        assetTransferMethod: 'eip3009',
+        feeRecipient: zeroAddress,
       }
     },
   }
+}
+
+/**
+ * `fetch` for the buyer's side. Pays auth-capture routes up to `maxAmount` per
+ * request, in one token on one network, and refuses capture windows longer
+ * than `maxCaptureWindowSeconds` because the money cannot be reclaimed earlier.
+ */
+export function createAuthCaptureFetch(options: {
+  wallet: EVMWallet
+  network: `eip155:${number}`
+  token: `0x${string}`
+  /** Atomic units. */
+  maxAmount: bigint
+  maxCaptureWindowSeconds: number
+}): (input: string | URL, init?: RequestInit) => Promise<Response> {
+  const scheme = new ClientScheme(toClientEvmSigner(privateKeyToAccount(options.wallet.privateKey)), {
+    maxCaptureWindowSeconds: options.maxCaptureWindowSeconds,
+  })
+  const client = new x402Client()
+    .setSpendControls(false)
+    .register(options.network as Network, scheme)
+    .registerPolicy((_version, accepts) =>
+      accepts.filter(
+        (accept) =>
+          accept.scheme === 'auth-capture' &&
+          accept.network === options.network &&
+          accept.asset.toLowerCase() === options.token.toLowerCase() &&
+          atomic(accept.amount) <= options.maxAmount &&
+          accept.extra?.['maxFeeBps'] === 0,
+      ),
+    )
+  return wrapFetchWithPayment(fetch, client)
 }

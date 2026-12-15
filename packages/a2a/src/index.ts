@@ -43,3 +43,5 @@ export { merchantMiddleware, MerchantAgent } from './merchant.js'
 
 // Client (buyer) side
 export { A2AClient, sendWithPayment, PaymentRejectedError, PaymentFailedError } from './client.js'
+export { createPaymentSigner } from './signer.js'
+export type { PaymentSignerOptions } from './signer.js'

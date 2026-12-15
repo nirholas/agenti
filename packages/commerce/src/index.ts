@@ -23,7 +23,7 @@ export {
   type Lock, type LockStatus, type LockTerms, type SignedLock, type SignedVerdict, type Verdict,
 } from './escrow/client.js'
 export { loxleyEscrowAbi, quorumAttestorAbi } from './escrow/artifacts.js'
-export { AUTH_CAPTURE_ESCROW, AUTH_CAPTURE_NETWORKS, createAuthCaptureSeller, type AuthCaptureSeller } from './escrow/auth-capture.js'
+export { AUTH_CAPTURE_ESCROW, AUTH_CAPTURE_NETWORKS, createAuthCaptureFetch, createAuthCaptureSeller, type AuthCaptureSeller } from './escrow/auth-capture.js'
 export { contentHash, runVerifiedTask, UndecidedTaskError, type VerifiedTaskResult } from './work.js'
 
 // Negotiation

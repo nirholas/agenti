@@ -74,14 +74,13 @@ if (result.ok) {
 
 ## Pay for a task
 
-The client takes a `signer`, so the wallet stays yours and this package never
-touches a private key:
+An orchestrator pays a sub-agent from its own wallet, up to a limit it sets:
 
 ```ts
-import { A2AClient } from '@agenti/a2a'
+import { A2AClient, createPaymentSigner } from '@agenti/a2a'
 
 const client = new A2AClient({
-  signer: async (requirements) => signEIP3009(requirements, myWallet),
+  signer: createPaymentSigner(myWallet.evm, { maxAmount: '250000' }), // at most 0.25 USDC per task
 })
 
 const task = await client.send('https://merchant.example.com/a2a', {
@@ -90,6 +89,11 @@ const task = await client.send('https://merchant.example.com/a2a', {
   parts: [{ kind: 'text', text: 'do the thing' }],
 })
 ```
+
+`createPaymentSigner` pays in USDC on Base unless you list other `networks`, and
+throws before signing when the price is above the limit. `signer` is any
+function that turns the merchant's terms into a payment, so you can also plug in
+your own wallet or policy there.
 
 `send()` walks the whole flow: it posts the message, notices
 `payment-required`, calls your signer with the merchant's terms, resends, and
@@ -126,10 +130,14 @@ you are building a card yourself.
 | `merchantMiddleware(merchantConfig, facilitatorConfig)` | Hono middleware form of the seller side. |
 | `MerchantAgent(merchantConfig, facilitatorConfig)` | The same flow as `requestPayment` / `processPayment`. |
 | `A2AClient(config)` | Buyer side, including the pay-and-retry loop. |
+| `createPaymentSigner(wallet, { maxAmount, networks? })` | Pays from an agent wallet, with a limit per task. |
 | `sendWithPayment(url, message, config, taskId?)` | One-shot buyer helper. |
 | `createAgentCard`, `extensionDeclaration` | Advertise x402 support. |
 | `isExtensionActive`, `addActivationHeader` | Extension negotiation. |
 | `PaymentStatus`, `ErrorCode`, `X402_EXTENSION_URI` | Protocol constants. |
+
+Invoices, escrow with a verifier, bidding and multi-step pipelines between
+agents are in [`@agenti/commerce`](../commerce).
 
 ## Related
 

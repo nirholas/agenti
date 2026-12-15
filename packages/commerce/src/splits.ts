@@ -1,4 +1,5 @@
 import { SplitV2Client } from '@0xsplits/splits-sdk'
+import { SplitV2Type } from '@0xsplits/splits-sdk/types'
 import {
   createAssociatedTokenAccountIdempotentInstruction,
   createTransferCheckedInstruction,
@@ -67,13 +68,15 @@ export async function createRevenueSplit(params: {
     recipients: params.shares.map(({ recipient, bps }) => ({ address: getAddress(recipient), percentAllocation: bps / 100 })),
     distributorFeePercent: 0,
     totalAllocationPercent: 100,
+    // Push: distributing sends tokens to the recipients. The SDK's default only credits them in a warehouse contract.
+    splitType: SplitV2Type.Push,
     ...(params.owner ? { ownerAddress: getAddress(params.owner) } : {}),
   })
   if (!event.transactionHash) throw new Error('The split was created without a transaction hash')
   return { splitAddress, transaction: event.transactionHash }
 }
 
-/** Sends everything a split holds in `token` to its recipients. Anyone can call this and pay the gas. */
+/** Sends what a split holds in `token` to its recipients, less one unit the contract keeps. Anyone can call this and pay the gas. */
 export async function distributeRevenueSplit(params: {
   connection: EvmConnection
   wallet: EVMWallet
