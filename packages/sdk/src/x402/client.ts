@@ -32,7 +32,9 @@ import { findDefaultAsset as findSvmDefaultAsset } from '@x402/svm'
 import { createKeyPairSignerFromBytes } from '@solana/kit'
 import type { KeyPairSigner } from '@solana/kit'
 import { privateKeyToAccount } from 'viem/accounts'
+import { listChains, rpcUrlFor } from '@agenti/core'
 import type { EVMWallet, SolanaWallet } from '@agenti/core'
+import { withRegistryStablecoins } from './stablecoins.js'
 
 /** CAIP-2 ids of the Solana clusters x402 settles on. */
 export const SOLANA_MAINNET_CAIP2 = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp'
@@ -79,12 +81,15 @@ export interface AgentiX402ClientOptions {
    * public endpoint for the cluster being paid on.
    */
   solanaRpcUrl?: string
-  /** EVM RPC used for gas-sponsoring extensions (EIP-2612 / ERC-20 approve). */
+  /**
+   * EVM RPC used for gas-sponsoring extensions (EIP-2612 / ERC-20 approve).
+   * Defaults to EVM_RPC_URL, then the registry's RPC for the chain being paid on.
+   */
   evmRpcUrl?: string
   /**
    * Spend controls applied by the reference client before anything is signed.
-   * Omit for the reference default: only well-known stablecoins, at most $1
-   * per payment. Pass `false` to disable when you enforce limits yourself.
+   * Omit for the default: only well-known stablecoins (the reference list plus
+   * agenti's registry), at most $1 per payment. Pass `false` to disable when you enforce limits yourself.
    */
   spendControls?: SpendControls | false
   /**
@@ -231,7 +236,10 @@ export function createAgentiX402Client(options: AgentiX402ClientOptions): x402Cl
   if (options.evm) {
     const account = privateKeyToAccount(options.evm.privateKey)
     const evmRpcUrl = options.evmRpcUrl ?? readEnv('EVM_RPC_URL')
-    const v2 = new ExactEvmScheme(account, evmRpcUrl ? { rpcUrl: evmRpcUrl } : undefined)
+    const rpcByChainId = Object.fromEntries(
+      listChains().flatMap((chain) => (chain.kind === 'evm' ? [[chain.chainId, { rpcUrl: rpcUrlFor(chain) }]] : [])),
+    )
+    const v2 = new ExactEvmScheme(account, evmRpcUrl ? { rpcUrl: evmRpcUrl } : rpcByChainId)
     client.register('eip155:*', v2)
     const v1 = new ExactEvmSchemeV1(account)
     for (const network of EVM_V1_NETWORKS) client.registerV1(network, v1)
@@ -264,6 +272,6 @@ export function createAgentiX402Client(options: AgentiX402ClientOptions): x402Cl
   }
   const controls =
     options.spendControls ?? (options.maxAmount !== undefined ? { maxAmountPerPayment: false as const } : undefined)
-  if (controls !== undefined) client.setSpendControls(controls)
+  client.setSpendControls(withRegistryStablecoins(controls))
   return client
 }

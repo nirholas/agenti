@@ -1,3 +1,5 @@
+import type { NativeProof, ReplayStore } from '@agenti/core'
+
 export interface EIP3009Authorization {
   from: `0x${string}`
   to: `0x${string}`
@@ -34,12 +36,42 @@ export interface SolanaPaymentPayload {
   }
 }
 
-export type PaymentPayload = EVMPaymentPayload | SolanaPaymentPayload
+/** A payment authorized through Permit2, for tokens without EIP-3009 (USDT on most chains). */
+export interface Permit2PaymentPayload {
+  x402Version: number
+  scheme: string
+  network: string
+  payload: {
+    signature: `0x${string}`
+    permit2Authorization: Record<string, unknown>
+  }
+  accepted?: Record<string, unknown>
+  extensions?: Record<string, unknown>
+}
+
+/** A transfer of the chain's own coin that the payer already sent. See `@agenti/core`. */
+export interface NativePaymentPayload {
+  x402Version: number
+  scheme: 'native'
+  network: string
+  payload: NativeProof
+}
+
+export type PaymentPayload = EVMPaymentPayload | SolanaPaymentPayload | Permit2PaymentPayload | NativePaymentPayload
+
+export function isNativePayload(payment: PaymentPayload): payment is NativePaymentPayload {
+  return payment.scheme === 'native'
+}
+
+export function isPermit2Payload(payment: PaymentPayload): payment is Permit2PaymentPayload {
+  return typeof (payment.payload as { permit2Authorization?: unknown }).permit2Authorization === 'object'
+}
 
 /** True when a payload carries a Solana receipt rather than an EIP-3009 authorization. */
 export function isSolanaPayload(payment: PaymentPayload): payment is SolanaPaymentPayload {
   return typeof (payment.payload as { signature?: unknown }).signature === 'string'
     && !(payment.payload as { authorization?: unknown }).authorization
+    && !isPermit2Payload(payment)
 }
 
 export interface PaymentRequired {
@@ -73,6 +105,16 @@ export interface FacilitatorConfig {
    * be before it counts. Solana needs no settler key, because the payer has
    * already broadcast the transfer by the time the seller sees it.
    */
+  /**
+   * Pay for the Permit2 approval of tokens without `permit` (USDT on Ethereum):
+   * the payer's signed approval is broadcast and the missing gas is sent to the
+   * payer first. The three steps are separate transactions, so a dishonest
+   * payer can keep the gas. `maxGasWei` is the most one payer can cost you.
+   * Off unless set.
+   */
+  sponsorApprovals?: { maxGasWei: string }
+  /** Where spent native payments are remembered. Default: in this process. */
+  replay?: ReplayStore
   solana?: {
     rpcUrl?: string
     commitment?: 'confirmed' | 'finalized'

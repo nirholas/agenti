@@ -8,7 +8,8 @@
 // next trade is initiated by an informed participant. Readings above 0.7 indicate
 // toxic flow — tighten quotes or pause market making until flow normalizes.
 
-const JUPITER_QUOTE_API = 'https://quote-api.jup.ag/v6'
+import { JUPITER_SWAP_API, jupiterHeaders } from './jupiter.js'
+
 const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -212,7 +213,7 @@ async function fetchJupiterQuote(
   })
 
   try {
-    const res = await fetch(`${JUPITER_QUOTE_API}/quote?${qs}`)
+    const res = await fetch(`${JUPITER_SWAP_API}/quote?${qs}`, { headers: jupiterHeaders() })
     if (!res.ok) return null
     const data = (await res.json()) as { inAmount: string; outAmount: string; priceImpactPct: string }
     return data

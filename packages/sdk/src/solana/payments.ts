@@ -11,6 +11,7 @@
  * On-chain program: AgenTMiC2hvxGebTsgmsD4HHBa8WEcqGFf87iwRRxLo7
  */
 
+import { TransferUnconfirmedError, reasonOf } from '../transfer-errors.js'
 import {
   ComputeBudgetProgram,
   Connection,
@@ -627,11 +628,12 @@ export function createX402Fetch(
       // Decimal lookup for well-known tokens
       const KNOWN_DECIMALS: Record<string, number> = {
         [USDC_MAINNET]: 6,
+        Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB: 6, // USDT
         So11111111111111111111111111111111111111112: 9,
       }
       const decimals = KNOWN_DECIMALS[req.asset]
       if (decimals === undefined) {
-        throw new Error(`Unknown token decimals for asset ${req.asset}. Only USDC and wSOL are supported for exact scheme.`)
+        throw new Error(`Unknown token decimals for asset ${req.asset}. Only USDC, USDT and wSOL are supported for exact scheme.`)
       }
 
       const senderAta = getAssociatedTokenAddressSync(mintPubkey, payerPubkey)
@@ -895,6 +897,11 @@ export async function verifyPaymentReceipt(
 
 // ─── Internal Helpers ─────────────────────────────────────────────────────────
 
+/**
+ * Waits for a transaction the wallet already submitted. RPC failures are
+ * retried; an unknown outcome is a TransferUnconfirmedError with the signature,
+ * so a caller never mistakes it for a payment that did not happen.
+ */
 async function _waitForConfirmation(
   connection: Connection,
   signature: string,
@@ -902,18 +909,22 @@ async function _waitForConfirmation(
   timeoutMs: number,
 ): Promise<void> {
   const start = Date.now()
+  let expired = false
+  let last = 'timed out'
   while (Date.now() - start < timeoutMs) {
-    const status = await connection.getSignatureStatus(signature)
-    const value = status?.value
-    if (value?.confirmationStatus === 'confirmed' || value?.confirmationStatus === 'finalized') {
-      if (value.err) throw new Error(`Transaction failed: ${JSON.stringify(value.err)}`)
-      return
+    let failure: string | undefined
+    try {
+      const status = await connection.getSignatureStatus(signature, { searchTransactionHistory: expired })
+      const value = status?.value
+      if (value?.err) failure = `Transaction failed: ${JSON.stringify(value.err)}`
+      else if (value?.confirmationStatus === 'confirmed' || value?.confirmationStatus === 'finalized') return
+      else if (expired && !value) failure = 'Transaction expired (blockhash no longer valid)'
+      else if (!expired) expired = (await connection.getBlockHeight('finalized')) > lastValidBlockHeight
+    } catch (err) {
+      last = reasonOf(err)
     }
-    const blockHeight = await connection.getBlockHeight()
-    if (blockHeight > lastValidBlockHeight) {
-      throw new Error('Transaction expired (blockhash no longer valid)')
-    }
+    if (failure) throw new Error(failure)
     await new Promise((r) => setTimeout(r, 2_000))
   }
-  throw new Error('Transaction confirmation timed out')
+  throw new TransferUnconfirmedError(signature, 'solana', last)
 }

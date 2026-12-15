@@ -1,6 +1,6 @@
 import { verifyTypedData, getAddress } from 'viem'
 import { hasNonce } from './nonce-store.js'
-import { checkAsset, resolveNetworkPair } from './chains.js'
+import { checkAsset, resolveNetworkPair, settleableToken } from './chains.js'
 import type { EVMPaymentPayload, PaymentRequired, VerifyResult } from './types.js'
 
 const TRANSFER_WITH_AUTHORIZATION_TYPES = {
@@ -44,13 +44,15 @@ export async function verifyPayment(
     return { valid: false, error: 'Nonce already used' }
   }
 
-  const extra = requirements.extra as { name?: string; version?: string } | undefined
+  // The token's real domain. Requirements can carry one in `extra`, but a
+  // signature over any other domain would be rejected by the contract.
+  const domain = settleableToken(resolved.chain, requirements.asset)?.domain
 
   const isValid = await verifyTypedData({
     address: authorization.from,
     domain: {
-      name: extra?.name ?? 'USD Coin',
-      version: extra?.version ?? '2',
+      name: domain?.name ?? 'USD Coin',
+      version: domain?.version ?? '2',
       chainId,
       verifyingContract: getAddress(requirements.asset as `0x${string}`),
     },

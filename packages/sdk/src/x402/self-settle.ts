@@ -16,6 +16,7 @@ import { findDefaultAsset } from '@x402/svm'
 import type { SolanaWallet } from '@agenti/core'
 import { createX402Fetch } from '../solana/payments.js'
 import { SOLANA_DEVNET_CAIP2 } from './client.js'
+import { dollarsToAtomic } from './stablecoins.js'
 
 /** True when a requirement asks the payer to submit the Solana transfer itself. */
 export function isSelfSettledSolana(requirements: PaymentRequirements): boolean {
@@ -23,15 +24,6 @@ export function isSelfSettledSolana(requirements: PaymentRequirements): boolean 
   if (requirements.scheme === 'pump-agent') return true
   if (requirements.scheme !== 'exact') return false
   return typeof requirements.extra?.feePayer !== 'string'
-}
-
-/** Converts "$1.50", "1.5" or 1.5 to atomic units with the given decimals. */
-function dollarsToAtomic(value: string | number, decimals: number): bigint {
-  const text = String(value).trim().replace(/^\$/, '')
-  if (!/^\d+(\.\d+)?$/.test(text)) throw new Error(`Invalid spend limit: ${String(value)}`)
-  const [whole = '0', fraction = ''] = text.split('.')
-  const padded = (fraction + '0'.repeat(decimals)).slice(0, decimals)
-  return BigInt(whole) * 10n ** BigInt(decimals) + BigInt(padded || '0')
 }
 
 /**
@@ -53,8 +45,9 @@ export function selfSettleRefusal(
       ? undefined
       : controls?.allowedAssets?.find(
           (candidate) =>
-            candidate.asset.toLowerCase() === requirements.asset.toLowerCase() ||
-            (known !== undefined && candidate.asset.toLowerCase() === known.symbol.toLowerCase()),
+            candidate.network === requirements.network &&
+            (candidate.asset.toLowerCase() === requirements.asset.toLowerCase() ||
+            (known !== undefined && candidate.asset.toLowerCase() === known.symbol.toLowerCase())),
         )
 
   if (!known && !entry && controls?.allowedAssets !== true) {

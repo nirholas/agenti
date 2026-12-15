@@ -2,7 +2,8 @@ import { Hono } from 'hono'
 import { createPublicClient, http, formatUnits, formatEther } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { verify, settle } from './dispatch.js'
-import { CHAINS } from './chains.js'
+import { CHAINS, settleableToken } from './chains.js'
+import { supportedExtensions } from './permit2.js'
 import { SOLANA_NETWORKS } from './solana/networks.js'
 import type { FacilitatorConfig, PaymentPayload, PaymentRequired } from './types.js'
 
@@ -16,9 +17,30 @@ const ERC20_BALANCE_ABI = [
   },
 ] as const
 
+/** agenti's own body ({ payment, requirements }) or the standard x402 one. */
 interface VerifyBody {
-  payment: PaymentPayload
-  requirements: PaymentRequired
+  payment?: PaymentPayload
+  requirements?: PaymentRequired
+  paymentPayload?: PaymentPayload & { accepted?: { scheme?: string; network?: string } }
+  paymentRequirements?: PaymentRequired
+}
+
+/**
+ * Reads either body shape. x402 v2 nests the scheme and network inside
+ * `accepted`; everything downstream reads them at the top level.
+ */
+function readBody(body: VerifyBody): { payment: PaymentPayload; requirements: PaymentRequired; standard: boolean } | undefined {
+  const raw = body.payment ?? body.paymentPayload
+  const requirements = body.requirements ?? body.paymentRequirements
+  if (!raw || !requirements) return undefined
+  const accepted = (raw as { accepted?: { scheme?: string; network?: string } }).accepted
+  const payment = { ...raw, scheme: raw.scheme ?? accepted?.scheme, network: raw.network ?? accepted?.network } as PaymentPayload
+  return { payment, requirements, standard: !body.payment }
+}
+
+function payerOf(payment: PaymentPayload): string | undefined {
+  const payload = payment.payload as { authorization?: { from?: string }; permit2Authorization?: { from?: string }; payer?: string }
+  return payload.authorization?.from ?? payload.permit2Authorization?.from ?? payload.payer
 }
 
 export function createFacilitator(config: FacilitatorConfig = {}): Hono {
@@ -34,31 +56,50 @@ export function createFacilitator(config: FacilitatorConfig = {}): Hono {
     }),
   )
 
+  app.get('/supported', (c) => {
+    const signers = config.settlerPrivateKey ? { 'eip155:*': [privateKeyToAccount(config.settlerPrivateKey).address] } : {}
+    const evm = config.settlerPrivateKey ? CHAINS.map((chain) => ({ x402Version: 2, scheme: 'exact', network: chain.caip2 })) : []
+    // Native coins need no settler: the payer already sent the transfer.
+    const native = [...CHAINS, ...SOLANA_NETWORKS].map((chain) => ({ x402Version: 2, scheme: 'native', network: chain.caip2 }))
+    return c.json({ kinds: [...evm, ...native], extensions: supportedExtensions(config), signers })
+  })
+
   app.post('/verify', async (c) => {
-    const body = await c.req.json<VerifyBody>()
-    if (!body.payment || !body.requirements) {
-      return c.json({ valid: false, error: 'Missing payment or requirements' }, 400)
-    }
+    const body = readBody(await c.req.json<VerifyBody>())
+    if (!body) return c.json({ valid: false, error: 'Missing payment or requirements' }, 400)
     const result = await verify(body.payment, body.requirements, {
       facilitator: config,
       ...(config.solana ? { solana: config.solana } : {}),
     })
-    return c.json(result, result.valid ? 200 : 400)
+    const payer = payerOf(body.payment)
+    return c.json(
+      { ...result, isValid: result.valid, ...(result.error ? { invalidReason: result.error } : {}), ...(payer ? { payer } : {}) },
+      result.valid || body.standard ? 200 : 400,
+    )
   })
 
   app.post('/settle', async (c) => {
-    const body = await c.req.json<VerifyBody>()
-    if (!body.payment || !body.requirements) {
-      return c.json({ settled: false, error: 'Missing payment or requirements' }, 400)
-    }
-    // settle() verifies first on both chains, so there is no separate verify
+    const body = readBody(await c.req.json<VerifyBody>())
+    if (!body) return c.json({ settled: false, error: 'Missing payment or requirements' }, 400)
+    // settle() verifies first on every path, so there is no separate verify
     // pass here. Running one would consume a Solana signature before the settle
     // that is supposed to claim it.
     const result = await settle(body.payment, body.requirements, {
       facilitator: config,
       ...(config.solana ? { solana: config.solana } : {}),
     })
-    return c.json(result, result.settled ? 200 : 400)
+    const payer = payerOf(body.payment)
+    return c.json(
+      {
+        ...result,
+        success: result.settled,
+        transaction: result.txHash ?? '',
+        network: body.requirements.network,
+        ...(result.error ? { errorReason: result.error } : {}),
+        ...(payer ? { payer } : {}),
+      },
+      result.settled || body.standard ? 200 : 400,
+    )
   })
 
   app.get('/balances', async (c) => {
@@ -77,19 +118,17 @@ export function createFacilitator(config: FacilitatorConfig = {}): Hono {
         }
         try {
           const client = createPublicClient({ chain: chain.viemChain, transport: http(rpc) })
+          const token = chain.usdc ? settleableToken(chain, chain.usdc) : undefined
           const [eth, usdc] = await Promise.all([
             client.getBalance({ address: facilitatorAddress }),
-            client.readContract({
-              address: chain.usdc,
-              abi: ERC20_BALANCE_ABI,
-              functionName: 'balanceOf',
-              args: [facilitatorAddress],
-            }) as Promise<bigint>,
+            chain.usdc
+              ? client.readContract({ address: chain.usdc, abi: ERC20_BALANCE_ABI, functionName: 'balanceOf', args: [facilitatorAddress] })
+              : undefined,
           ])
           return {
             caip2: chain.caip2,
             eth: formatEther(eth),
-            usdc: formatUnits(usdc, 6),
+            ...(usdc !== undefined && token ? { usdc: formatUnits(usdc, token.decimals) } : {}),
             lowGas: parseFloat(formatEther(eth)) < 0.001,
           }
         } catch (err) {

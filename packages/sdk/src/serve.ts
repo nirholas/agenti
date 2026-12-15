@@ -24,6 +24,13 @@
  * Next.js App Router (NextRequest → NextResponse) handler signatures.
  */
 
+import {
+  MemoryReplayStore, NATIVE, NATIVE_SCHEME, findChain, findToken, getChainInfo,
+  settleNativePayment, verifyNativePayment,
+} from '@agenti/core'
+import type { NativeProof, NativeVerifyOptions, ReplayStore, TokenInfo } from '@agenti/core'
+import { gasSponsoringExtensions, transferMethodExtra } from './x402/transfer-method.js'
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -36,10 +43,15 @@ export type PaymentGateMode = 'settle' | 'verify'
 
 /** Configuration for a 402-gated endpoint. */
 export interface PaymentConfig {
-  /** Amount in the token's smallest unit (e.g. "1000000" = 1 USDC). */
+  /** Amount in the token's smallest unit (e.g. "1000000" = 1 USDC, or wei for 'native'). */
   amount: string
   /**
-   * Token address to charge in.
+   * What to charge in: a symbol from the registry ('USDC', 'USDT'), a token
+   * address, or 'native' for the chain's own coin (ETH, POL, SOL, ...).
+   *
+   * 'native' uses agenti's `native` scheme, which only agenti clients pay. It
+   * is verified in this process against the chain unless `facilitatorUrl`
+   * points at an agenti facilitator.
    *
    * Defaults to USDC on whichever chain `network` names: the Base contract on
    * EVM, the SPL mint on Solana.
@@ -85,6 +97,28 @@ export interface PaymentConfig {
    *   later.
    */
   mode?: PaymentGateMode
+  /**
+   * Other ways to pay for the same resource, e.g. USDT on Arbitrum or native
+   * SOL. Each is offered in the 402 next to the main one.
+   */
+  alternatives?: Array<Pick<PaymentConfig, 'amount' | 'token' | 'network' | 'address'>>
+  /**
+   * Gas sponsoring extensions your facilitator supports, for tokens paid
+   * through Permit2 (USDT on most chains). With them a first-time payer does not
+   * need gas for the one-time Permit2 approval. Only list what the facilitator's
+   * `/supported` endpoint reports.
+   */
+  gasSponsoring?: Array<'eip2612GasSponsoring' | 'erc20ApprovalGasSponsoring'>
+  /** RPC URLs for checking native payments in this process, by chain key or CAIP-2 id. */
+  rpcUrls?: Partial<Record<string, string>>
+  /** Confirmations a native EVM payment needs. Default 1. */
+  confirmations?: number
+  /**
+   * Where spent native payments are remembered. The default lives in this
+   * process: if several processes share an address, pass a shared store, or one
+   * payment could be presented to each of them.
+   */
+  replay?: ReplayStore
 }
 
 // ---------------------------------------------------------------------------
@@ -98,6 +132,7 @@ export const LOCAL_FACILITATOR = 'http://localhost:3402'
 
 const DEFAULT_NETWORK = 'eip155:8453'
 const DEFAULT_USDC_BASE = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
+const defaultReplayStore = new MemoryReplayStore()
 const DEFAULT_USDC_NAME = 'USD Coin'
 const DEFAULT_USDC_VERSION = '2'
 
@@ -131,17 +166,34 @@ function solanaNetwork(network: string): { caip2: string; usdc: string } | undef
   )
 }
 
+/** The registry entry for what a gate charges in, when agenti knows it. */
+function tokenFor(config: PaymentConfig): TokenInfo | undefined {
+  const chain = findChain(config.network ?? DEFAULT_NETWORK)
+  return chain && findToken(chain, config.token ?? 'USDC')
+}
+
 /** The asset a gate charges in, defaulting per chain rather than globally. */
 function assetFor(config: PaymentConfig): string {
-  if (config.token) return config.token
-  const solana = solanaNetwork(config.network ?? DEFAULT_NETWORK)
-  return solana ? solana.usdc : DEFAULT_USDC_BASE
+  const known = tokenFor(config)
+  if (known) return known.address
+  const isAddress = config.token !== undefined && /^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(config.token)
+  if (isAddress) return config.token!
+  const network = config.network ?? DEFAULT_NETWORK
+  if (config.token) throw new Error(`${config.token} is not a known token on ${network}; pass its address`)
+  if (findChain(network)) throw new Error(`There is no USDC on ${network}; set token`)
+  return DEFAULT_USDC_BASE
 }
 
 /** The canonical network id to advertise, so an alias never reaches the wire. */
 function networkFor(config: PaymentConfig): string {
   const network = config.network ?? DEFAULT_NETWORK
-  return solanaNetwork(network)?.caip2 ?? network
+  return findChain(network)?.caip2 ?? network
+}
+
+/** Every way to pay for a resource, the main one first. */
+function optionsFor(config: PaymentConfig): PaymentConfig[] {
+  const { alternatives = [], ...main } = config
+  return [main, ...alternatives.map((alternative) => ({ ...main, token: undefined, network: undefined, ...alternative } as PaymentConfig))]
 }
 
 /** Well-known token contract addresses across supported chains. */
@@ -149,6 +201,10 @@ export const TOKENS = {
   USDC_BASE: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
   USDC_ARB: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
   USDC_ETH: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+  USDC_POLYGON: '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359',
+  USDT_ETH: '0xdAC17F958D2ee523a2206206994597C13D831ec7',
+  USDT_ARB: '0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9',
+  USDT_POLYGON: '0xc2132D05D31c914a87C6611C10748AEb04B58e8F',
   USDT_BSC: '0x55d398326f99059fF775485246999027B3197955',
   BUSD_BSC: '0xe9e7CEA3DedcA5984780Bafc599bD69ADd087D56',
 } as const
@@ -159,11 +215,20 @@ export const TOKENS = {
  * The `x402Version: 1` field is also included for backwards-compatible clients.
  */
 function buildPaymentRequired(url: string, config: PaymentConfig): Record<string, unknown> {
+  const options = optionsFor(config)
+  const extensions: Record<string, unknown> = {}
+  for (const option of options) {
+    const token = tokenFor(option)
+    if (token && token.address !== NATIVE && !solanaNetwork(networkFor(option))) {
+      Object.assign(extensions, gasSponsoringExtensions(token, config.gasSponsoring ?? []))
+    }
+  }
   return {
     // v2 shape
     x402Version: 2,
     resource: { url, description: config.description ?? 'Payment required' },
-    accepts: [buildRequirements(config)],
+    accepts: options.map(buildRequirements),
+    ...(Object.keys(extensions).length > 0 ? { extensions } : {}),
   }
 }
 
@@ -226,19 +291,26 @@ function buildRequirements(config: PaymentConfig): Record<string, unknown> {
   const { amount, address, maxTimeoutSeconds = 300 } = config
   const network = networkFor(config)
 
+  const asset = assetFor(config)
+
   const requirements: Record<string, unknown> = {
-    scheme: 'exact',
+    scheme: asset === NATIVE ? NATIVE_SCHEME : 'exact',
     network,
     amount,
     payTo: address,
     maxTimeoutSeconds,
-    asset: assetFor(config),
+    asset,
   }
 
   // `extra` carries the EIP-712 domain the EVM verifier rebuilds. Solana signs
   // no typed data, so sending it there would be noise a verifier must ignore.
-  if (!solanaNetwork(network)) {
-    requirements.extra = { name: DEFAULT_USDC_NAME, version: DEFAULT_USDC_VERSION }
+  // The domain differs per token and chain ("USD Coin", "USDC", "USD₮0"), so it
+  // comes from the registry; a wrong one makes every signature invalid.
+  if (!solanaNetwork(network) && asset !== NATIVE) {
+    const token = tokenFor(config)
+    requirements.extra = token
+      ? transferMethodExtra(token)
+      : { name: DEFAULT_USDC_NAME, version: DEFAULT_USDC_VERSION }
   }
 
   return requirements
@@ -425,9 +497,54 @@ function normalizePaymentPayload(payload: Record<string, unknown>): Record<strin
   }
 }
 
+/**
+ * Which of the advertised options a payment claims to satisfy. The payment is
+ * always checked against our own copy of that option, never against the terms
+ * it carries.
+ */
+function chooseOption(payload: Record<string, unknown>, config: PaymentConfig): PaymentConfig {
+  const options = optionsFor(config)
+  if (options.length === 1) return options[0]!
+  const accepted = payload.accepted as { asset?: unknown; amount?: unknown } | undefined
+  const chain = typeof payload.network === 'string' ? findChain(payload.network)?.caip2 ?? payload.network : undefined
+  const matches = options.filter((option) => {
+    const terms = buildRequirements(option)
+    return terms.network === chain && terms.scheme === payload.scheme
+  })
+  return (
+    matches.find((option) => {
+      const terms = buildRequirements(option)
+      return String(accepted?.asset).toLowerCase() === String(terms.asset).toLowerCase() && accepted?.amount === terms.amount
+    }) ?? matches[0] ?? options[0]!
+  )
+}
+
+/** Checks, and unless soft-gated spends, a native coin payment against the chain. */
+async function runNativeGate(payload: Record<string, unknown>, config: PaymentConfig): Promise<GateResult> {
+  const terms = { network: networkFor(config), payTo: config.address, amount: config.amount }
+  const proof = payload.payload as NativeProof
+  const options: NativeVerifyOptions & { replay: ReplayStore } = {
+    replay: config.replay ?? defaultReplayStore,
+    ...(config.rpcUrls ? { rpcUrls: config.rpcUrls } : {}),
+    ...(config.confirmations === undefined ? {} : { confirmations: config.confirmations }),
+  }
+  let verdict
+  try {
+    verdict = config.mode === 'verify' ? await verifyNativePayment(proof, terms, options) : await settleNativePayment(proof, terms, options)
+  } catch (err) {
+    return { ok: false, status: 502, body: { error: 'Chain error', message: err instanceof Error ? err.message : String(err) } }
+  }
+  if (!verdict.valid) return { ok: false, status: 402, body: { error: verdict.error } }
+  if (config.mode === 'verify') return { ok: true }
+  return {
+    ok: true,
+    paymentResponse: encodeBase64Json({ success: true, transaction: verdict.transaction, network: getChainInfo(terms.network).caip2, payer: verdict.payer }),
+  }
+}
+
 async function runPaymentGate(
   rawHeader: string,
-  config: PaymentConfig,
+  gateConfig: PaymentConfig,
   facilitatorUrl: string,
 ): Promise<GateResult> {
   const decoded = decodePaymentHeader(rawHeader)
@@ -436,7 +553,15 @@ async function runPaymentGate(
   }
 
   const payload = normalizePaymentPayload(decoded)
+  const config = chooseOption(payload, gateConfig)
   const requirements = buildRequirements(config)
+
+  if (requirements.scheme === NATIVE_SCHEME) {
+    if (payload.scheme !== NATIVE_SCHEME) {
+      return { ok: false, status: 402, body: { error: `This resource is paid with the ${NATIVE_SCHEME} scheme` } }
+    }
+    if (!config.facilitatorUrl) return runNativeGate(payload, config)
+  }
 
   let verified: { isValid: boolean; invalidReason?: string; invalidMessage?: string }
   try {

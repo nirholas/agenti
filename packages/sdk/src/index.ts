@@ -19,6 +19,23 @@ export {
   walletFromMnemonic, evmWalletFromMnemonic, solanaWalletFromMnemonic,
 } from '@agenti/core'
 export type { Chain, AgentiWallet, Balance, Invoice } from '@agenti/core'
+export { NATIVE, listChains, findChain, getChainInfo, findToken, rpcUrlFor, explorerTxUrl, toAtomic, fromAtomic } from '@agenti/core'
+export { MemoryReplayStore } from '@agenti/core'
+export type { ChainInfo, TokenInfo, ReplayStore } from '@agenti/core'
+// Every chain at once, with unreadable chains reported instead of shown as zero.
+export { getAllBalances } from './balances.js'
+export type { BalanceReport, ChainBalance, GetAllBalancesOptions } from './balances.js'
+// Sending money: to addresses, .eth and .sol names, with or without gas.
+export { send, TransferUnconfirmedError } from './send.js'
+export type { SendParams, SendResult } from './send.js'
+export { sendGasless } from './gasless.js'
+export type { GaslessSendParams } from './gasless.js'
+export { resolveRecipient, parsePayTarget } from './names.js'
+export type { ResolvedRecipient, ResolveOptions, PayTarget } from './names.js'
+export { EIP2612_GAS_SPONSORING, ERC20_APPROVAL_GAS_SPONSORING, transferMethodExtra, gasSponsoringExtensions } from './x402/transfer-method.js'
+// Pay a USDC price with another token.
+export { payWithAnyToken, jupiterFunding, assertFairQuote } from './fund.js'
+export type { AnyTokenOptions, AnyTokenResult } from './fund.js'
 export { signEIP712, verifyEIP712, signMessage, verifyMessage } from './signing.js'
 export type { TypedDataDomain } from './signing.js'
 

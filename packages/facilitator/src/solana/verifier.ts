@@ -1,7 +1,7 @@
 import { Connection, PublicKey } from '@solana/web3.js'
 import type { Commitment } from '@solana/web3.js'
 import { resolveSolanaNetworkPair, getSolanaNetwork } from './networks.js'
-import { hasNonce, markNonce } from '../nonce-store.js'
+import { hasNonce, claimNonce } from '../nonce-store.js'
 import type {
   SolanaPaymentPayload,
   PaymentRequired,
@@ -177,6 +177,12 @@ export async function verifySolanaPayment(
     return { valid: false, error: 'Transaction has no metadata to verify against' }
   }
 
+  // A signature is remembered for a limited time, so a transfer older than that
+  // could be a replay, or an unrelated payment from long ago.
+  if (transaction.blockTime != null && Date.now() / 1000 - transaction.blockTime > SIGNATURE_MEMORY_SECONDS) {
+    return { valid: false, error: 'Transaction is too old to pay for a new request' }
+  }
+
   const received = tokenDelta(transaction.meta, requirements.payTo, requirements.asset)
   const required = BigInt(requirements.amount)
 
@@ -225,11 +231,11 @@ export async function settleSolanaPayment(
 
   const { signature } = payment.payload
 
-  markNonce(
-    requirements.payTo,
-    signature,
-    BigInt(Math.floor(Date.now() / 1000) + SIGNATURE_MEMORY_SECONDS),
-  )
+  // Claimed only now, and atomically: verification awaited the RPC, so another
+  // request with the same signature may have got here first.
+  if (!claimNonce(requirements.payTo, signature, BigInt(Math.floor(Date.now() / 1000) + SIGNATURE_MEMORY_SECONDS))) {
+    return { settled: false, error: 'Payment signature already used' }
+  }
 
   return { settled: true, txHash: signature }
 }

@@ -2,11 +2,16 @@ import { x402HTTPClient } from '@x402/core/client'
 import type { SpendControls } from '@x402/core/client'
 import type { PaymentRequired, PaymentRequirements } from '@x402/core/types'
 import { networkMatchesPattern } from '@x402/core/utils'
+import { NATIVE_MAX_AGE_SECONDS, isNativeRequirement } from '@agenti/core'
 import type { EVMWallet, SolanaWallet } from '@agenti/core'
 import { emitEvent } from './events.js'
 import { getCachedPayment, cachePayment, readIdempotencyKey } from './idempotency.js'
 import { createAgentiX402Client } from './x402/client.js'
+import { withRegistryStablecoins } from './x402/stablecoins.js'
 import { isSelfSettledSolana, prepareSelfSettledFetch, selfSettleRefusal } from './x402/self-settle.js'
+import { createNativePayload, nativeRefusal } from './native.js'
+import type { NativePayload } from './native.js'
+import { TransferUnconfirmedError, reasonOf } from './transfer-errors.js'
 
 /** Options for {@link pay}: a superset of the standard fetch RequestInit. */
 export interface PayOptions extends RequestInit {
@@ -29,8 +34,14 @@ export interface PayOptions extends RequestInit {
    * Reference-client spend controls. Omitted, payments are limited to
    * well-known stablecoins and $1 each (or to `maxAmount` when that is set).
    * Pass `{ allowedAssets: true }` to pay in any token, or `false` to disable.
+   *
+   * Paying in a chain's own coin is always opt-in, because a dollar cap cannot
+   * apply to it: `allowedAssets: [{ network: 'eip155:8453', asset: 'native',
+   * maxAmountPerPayment: '1000000000000000' }]`.
    */
   spendControls?: SpendControls | false
+  /** RPC URLs by chain key or CAIP-2 id, used for native coin payments. */
+  rpcUrls?: Partial<Record<string, string>>
 }
 
 type AnyRequirements = PaymentRequirements & { maxAmountRequired?: string }
@@ -103,6 +114,28 @@ async function readPaymentRequired(
 }
 
 /**
+ * Presents a sent native payment. Presenting is repeatable, unlike paying, so
+ * while the seller waits for confirmations the same proof is offered again.
+ */
+async function presentNativeProof(url: string, init: RequestInit, proof: string, network: string): Promise<Response> {
+  const headers = { ...headerRecord(init.headers), 'PAYMENT-SIGNATURE': proof }
+  const { transaction } = (JSON.parse(Buffer.from(proof, 'base64').toString()) as { payload: { transaction: string } }).payload
+  for (let attempt = 0; ; attempt++) {
+    const result = await fetch(url, { ...init, headers }).catch((err: unknown) => {
+      throw new TransferUnconfirmedError(
+        transaction,
+        network,
+        `${url} could not be reached to present it (${reasonOf(err)}); retry with the same Idempotency-Key to present it again`,
+      )
+    })
+    if (result.status !== 402 || attempt >= 20) return result
+    const body = (await result.clone().json().catch(() => undefined)) as { error?: string } | undefined
+    if (!/may still be|confirmations/.test(body?.error ?? '')) return result
+    await new Promise((resolve) => setTimeout(resolve, 2_000))
+  }
+}
+
+/**
  * Fetches `url`, paying any x402 402 challenge with the agent's wallets.
  *
  * Parsing, signing and header encoding come from the official `@x402/core`,
@@ -126,19 +159,20 @@ export async function pay(
   solanaWallet: SolanaWallet,
   options?: PayOptions,
 ): Promise<Response> {
-  const { maxAmount, preferNetworks, solanaRpcUrl, spendControls, ...init } = options ?? {}
+  const { maxAmount, preferNetworks, solanaRpcUrl, spendControls, rpcUrls, ...init } = options ?? {}
   const response = await fetch(url, init)
   if (response.status !== 402) return response
 
   // An explicit maxAmount replaces the reference $1 USD cap; it is enforced
   // below on the atomic amount, which works for every asset.
-  const controls: SpendControls | false | undefined =
-    spendControls ?? (maxAmount !== undefined ? { maxAmountPerPayment: false } : undefined)
+  const controls: SpendControls | false = withRegistryStablecoins(
+    spendControls ?? (maxAmount !== undefined ? { maxAmountPerPayment: false } : undefined),
+  )
   const client = createAgentiX402Client({
     evm: evmWallet,
     solana: solanaWallet,
     ...(solanaRpcUrl ? { solanaRpcUrl } : {}),
-    ...(controls !== undefined ? { spendControls: controls } : {}),
+    spendControls: controls,
   })
   const http = new x402HTTPClient(client)
 
@@ -170,6 +204,40 @@ export async function pay(
       asset: requirements.asset,
       payTo: requirements.payTo,
       amount,
+    }
+
+    if (isNativeRequirement(requirements)) {
+      const refusal = nativeRefusal(requirements, controls)
+      if (refusal) {
+        failures.push(`${requirements.network}: ${refusal}`)
+        continue
+      }
+      let proof = idempotencyKey ? getCachedPayment(idempotencyKey, identity) : undefined
+      if (!proof) {
+        // From here errors propagate: the coin may have left the wallet, so
+        // falling back to another option could pay twice.
+        const remember = (payload: NativePayload): string => {
+          const encoded = Buffer.from(JSON.stringify(payload)).toString('base64')
+          if (idempotencyKey) {
+            cachePayment(idempotencyKey, identity, encoded, Math.floor(Date.now() / 1000) + NATIVE_MAX_AGE_SECONDS)
+          }
+          return encoded
+        }
+        proof = remember(
+          await createNativePayload(
+            { evm: evmWallet, solana: solanaWallet },
+            requirements,
+            required.resource,
+            { ...(solanaRpcUrl ? { solana: solanaRpcUrl } : {}), ...rpcUrls },
+            remember,
+          ),
+        )
+      }
+      const result = await presentNativeProof(url, init, proof, requirements.network)
+      if (result.status !== 402) {
+        emitEvent({ type: 'pay', url, amount, network: requirements.network, ts: Date.now() })
+      }
+      return result
     }
 
     if (isSelfSettledSolana(requirements)) {

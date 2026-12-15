@@ -29,3 +29,14 @@ export function markNonce(from: string, nonce: string, validBefore: bigint): voi
   const ttlMs = Math.max(0, (expiresAt - Date.now() / 1000 + 60) * 1000)
   cache.set(k, expiresAt, { ttl: ttlMs })
 }
+
+/**
+ * Claims a nonce: true for exactly one caller, false for everyone after. Use
+ * this, not hasNonce() then markNonce(), wherever an await sits between the
+ * check and the mark, or two concurrent settles both pass the check.
+ */
+export function claimNonce(from: string, nonce: string, validBefore: bigint): boolean {
+  if (hasNonce(from, nonce)) return false
+  markNonce(from, nonce, validBefore)
+  return true
+}

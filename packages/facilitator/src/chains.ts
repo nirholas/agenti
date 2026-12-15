@@ -1,67 +1,46 @@
-import { base, arbitrum, mainnet, polygon, baseSepolia } from 'viem/chains'
+import { findChain, findToken, listChains } from '@agenti/core'
+import type { EvmChainInfo, TokenInfo } from '@agenti/core'
 import type { Chain } from 'viem'
 
 export interface ChainConfig {
   caip2: string
   viemChain: Chain
-  usdc: `0x${string}`
+  /** USDC on this chain. Absent on chains where agenti only knows another stablecoin. */
+  usdc?: `0x${string}`
+  /** Every stablecoin this facilitator settles here. */
+  tokens: TokenInfo[]
+  /** RPC URL from the environment, when one is set. */
   rpc?: string | undefined
   /** Legacy x402 v1 network names that resolve to this chain. */
   aliases: string[]
 }
 
 /**
- * The single source of truth for the networks this facilitator accepts.
- *
- * Verification, settlement and /health all read this list, so a chain is either
- * fully supported or not present. Every `usdc` address below implements
- * EIP-3009 with the EIP-712 domain { name: "USD Coin", version: "2" }, which is
- * what the verifier reconstructs when requirements carry no `extra`.
+ * The networks this facilitator accepts: every EVM chain in the shared
+ * registry of `@agenti/core`, so the facilitator can never disagree with the
+ * SDK about a token address, its decimals or its EIP-712 domain.
  */
-export const CHAINS: ChainConfig[] = [
-  {
-    caip2: 'eip155:1',
-    viemChain: mainnet,
-    usdc: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
-    rpc: process.env['ETH_RPC_URL'],
-    aliases: ['ethereum-mainnet'],
-  },
-  {
-    caip2: 'eip155:8453',
-    viemChain: base,
-    usdc: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
-    rpc: process.env['BASE_RPC_URL'],
-    aliases: ['base-mainnet'],
-  },
-  {
-    caip2: 'eip155:42161',
-    viemChain: arbitrum,
-    usdc: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
-    rpc: process.env['ARB_RPC_URL'],
-    aliases: ['arbitrum-mainnet'],
-  },
-  {
-    caip2: 'eip155:137',
-    viemChain: polygon,
-    usdc: '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359',
-    rpc: process.env['POLYGON_RPC_URL'],
-    aliases: ['polygon-mainnet'],
-  },
-  {
-    caip2: 'eip155:84532',
-    viemChain: baseSepolia,
-    usdc: '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
-    rpc: process.env['BASE_SEPOLIA_RPC_URL'],
-    aliases: ['base-sepolia'],
-  },
-]
+export const CHAINS: ChainConfig[] = listChains()
+  .filter((chain): chain is EvmChainInfo => chain.kind === 'evm')
+  .map((chain) => {
+    const usdc = findToken(chain, 'USDC')
+    return {
+      caip2: chain.caip2,
+      viemChain: chain.viemChain,
+      ...(usdc ? { usdc: usdc.address as `0x${string}` } : {}),
+      tokens: chain.tokens,
+      rpc: chain.rpcEnv.map((name) => process.env[name]).find(Boolean),
+      aliases: [chain.key, ...chain.aliases],
+    }
+  })
 
 /**
  * Resolves a CAIP-2 identifier or a legacy x402 v1 network name to its chain.
  * Returns undefined for a network this facilitator does not support.
  */
 export function getChain(network: string): ChainConfig | undefined {
-  return CHAINS.find((c) => c.caip2 === network || c.aliases.includes(network))
+  const caip2 = findChain(network)?.caip2
+  return CHAINS.find((c) => c.caip2 === caip2)
 }
 
 /**
@@ -96,15 +75,20 @@ export function resolveNetworkPair(
   return { chain: paymentChain }
 }
 
+/** The registry entry for an asset on a chain, or undefined when it is not one we settle. */
+export function settleableToken(chain: ChainConfig, asset: string): TokenInfo | undefined {
+  return chain.tokens.find((token) => token.address.toLowerCase() === asset.toLowerCase())
+}
+
 /**
- * Asserts the asset a payment names is the canonical USDC of the resolved chain.
- * Returns an error string on a mismatch, or null when the pairing is valid. This
- * stops the facilitator being coerced into broadcasting `transferWithAuthorization`
- * against an arbitrary attacker-supplied contract with its own gas key.
+ * Asserts the asset can be settled with `transferWithAuthorization` on this
+ * chain. Returns an error string, or null when it can. This stops the
+ * facilitator being coerced into calling an arbitrary attacker-supplied
+ * contract with its own gas key.
  */
 export function checkAsset(chain: ChainConfig, asset: string): string | null {
-  if (asset.toLowerCase() !== chain.usdc.toLowerCase()) {
-    return `Unsupported asset for ${chain.caip2}: ${asset}`
-  }
+  const token = settleableToken(chain, asset)
+  if (!token) return `Unsupported asset for ${chain.caip2}: ${asset}`
+  if (!token.eip3009) return `${token.symbol} on ${chain.caip2} has no EIP-3009; pay it through Permit2`
   return null
 }

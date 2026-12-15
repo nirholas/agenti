@@ -24,6 +24,16 @@ export const COINGECKO_IDS: Record<string, string> = {
   USDT: 'tether',
   BTC:  'bitcoin',
   ETH:  'ethereum',
+  POL:  'polygon-ecosystem-token',
+  AVAX: 'avalanche-2',
+  BNB:  'binancecoin',
+  CELO: 'celo',
+  HYPE: 'hyperliquid',
+  SEI:  'sei-network',
+  CRO:  'crypto-com-chain',
+  OKB:  'okb',
+  INJ:  'injective-protocol',
+  MNT:  'mantle',
 }
 
 const DEFAULT_TTL_MS = 30_000

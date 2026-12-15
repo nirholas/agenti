@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { serve } from '@hono/node-server'
-import { createFacilitator } from './index.js'
+import { CHAINS, createFacilitator } from './index.js'
 
 function flag(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`)
@@ -12,23 +12,16 @@ function flag(name: string): string | undefined {
 const port = Number(flag('port') ?? process.env['PORT'] ?? 3402)
 const settlerPrivateKey = process.env['FACILITATOR_PRIVATE_KEY'] as `0x${string}` | undefined
 
-const rpcEnvMap: Record<string, string> = {
-  'eip155:1': 'ETH_RPC_URL',
-  'eip155:8453': 'BASE_RPC_URL',
-  'eip155:42161': 'ARB_RPC_URL',
-  'eip155:137': 'POLYGON_RPC_URL',
-  'eip155:84532': 'BASE_SEPOLIA_RPC_URL',
-}
-
 const rpcUrls: Record<string, string> = {}
-for (const [network, envVar] of Object.entries(rpcEnvMap)) {
-  const url = process.env[envVar]
-  if (url) rpcUrls[network] = url
-}
+for (const chain of CHAINS) if (chain.rpc) rpcUrls[chain.caip2] = chain.rpc
+
+// Off unless set: the most this facilitator will spend on one payer's approval gas.
+const maxGasWei = process.env['FACILITATOR_SPONSOR_APPROVAL_WEI']
 
 const app = createFacilitator({
   ...(settlerPrivateKey ? { settlerPrivateKey } : {}),
   rpcUrls,
+  ...(maxGasWei ? { sponsorApprovals: { maxGasWei } } : {}),
 })
 
 serve({ fetch: app.fetch, port }, () => {

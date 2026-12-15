@@ -8,7 +8,7 @@ const CHAIN_RE = /\b(base|solana|ethereum)\b/i
 
 const CHAIN_MAP: Record<string, Chain> = {
   base: 'base',
-  ethereum: 'base',
+  ethereum: 'ethereum',
   solana: 'solana',
 }
 

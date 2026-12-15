@@ -1,4 +1,13 @@
-const JUPITER_QUOTE_API = 'https://quote-api.jup.ag/v6'
+/**
+ * Jupiter's swap API. The old `quote-api.jup.ag/v6` host no longer resolves.
+ * Works without a key at a low rate limit; set JUPITER_API_KEY to raise it.
+ */
+export const JUPITER_SWAP_API = 'https://api.jup.ag/swap/v1'
+
+export function jupiterHeaders(): Record<string, string> {
+  const key = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.['JUPITER_API_KEY']
+  return key ? { 'x-api-key': key } : {}
+}
 
 export interface JupiterQuote {
   inputMint: string
@@ -30,6 +39,8 @@ export interface JupiterQuoteParams {
   /** Amount in smallest unit (lamports for SOL, atomic units for SPL tokens) */
   amount: bigint | number
   slippageBps?: number
+  /** 'ExactOut' fixes the output: `amount` is then in the output token. Default 'ExactIn'. */
+  swapMode?: 'ExactIn' | 'ExactOut'
   /** Restrict to specific AMMs by label */
   dexes?: string[]
   onlyDirectRoutes?: boolean
@@ -44,7 +55,7 @@ export interface JupiterSwapResult {
 }
 
 /**
- * Get a swap quote from Jupiter v6.
+ * Get a swap quote from Jupiter.
  * No wallet needed — read-only price discovery.
  */
 export async function getJupiterQuote(params: JupiterQuoteParams): Promise<JupiterQuote> {
@@ -54,16 +65,17 @@ export async function getJupiterQuote(params: JupiterQuoteParams): Promise<Jupit
     amount: params.amount.toString(),
     slippageBps: String(params.slippageBps ?? 50),
   })
+  if (params.swapMode) qs.set('swapMode', params.swapMode)
   if (params.onlyDirectRoutes) qs.set('onlyDirectRoutes', 'true')
   if (params.dexes?.length) qs.set('dexes', params.dexes.join(','))
 
-  const res = await fetch(`${JUPITER_QUOTE_API}/quote?${qs}`)
+  const res = await fetch(`${JUPITER_SWAP_API}/quote?${qs}`, { headers: jupiterHeaders() })
   if (!res.ok) throw new Error(`Jupiter quote API ${res.status}: ${await res.text()}`)
   return res.json() as Promise<JupiterQuote>
 }
 
 /**
- * Execute a swap via Jupiter v6 using a pre-fetched quote.
+ * Execute a swap via Jupiter using a pre-fetched quote.
  * Signs and sends the transaction with the provided keypair.
  */
 export async function executeJupiterSwap(
@@ -78,9 +90,9 @@ export async function executeJupiterSwap(
     'high': 'high',
     'very-high': 'veryHigh',
   }
-  const res = await fetch(`${JUPITER_QUOTE_API}/swap`, {
+  const res = await fetch(`${JUPITER_SWAP_API}/swap`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...jupiterHeaders() },
     body: JSON.stringify({
       quoteResponse: quote,
       userPublicKey,
