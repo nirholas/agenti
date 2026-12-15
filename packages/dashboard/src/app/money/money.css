@@ -1,0 +1,25 @@
+/* The live view locks the page to the window; this page scrolls. */
+html:has(.money), body:has(.money) { height: auto; overflow: visible; color-scheme: dark; }
+
+.money { max-width: 1040px; margin: 0 auto; padding: 24px 20px 64px; font-size: 14px; }
+.money a { color: var(--cyan); text-decoration: none; }
+.money a:hover { text-decoration: underline; }
+.money header, .money .heading, .money .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; justify-content: space-between; }
+.money h1 { font-size: 24px; color: #fff; margin-top: 8px; }
+.money h2 { font-size: 16px; color: #fff; }
+.money section { margin-top: 36px; }
+.money label { display: grid; gap: 4px; color: #9db3b3; }
+.money form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-top: 32px; }
+.money input, .money select, .money button { font: inherit; color: var(--text); background: #061212; border: 1px solid #1f4a4a; border-radius: 4px; padding: 8px 12px; min-height: 40px; }
+.money button { color: #001a14; background: var(--cyan); border-color: var(--cyan); font-weight: 700; cursor: pointer; }
+.money :is(a, input, select, button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.money .totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 24px; margin-top: 32px; padding: 20px 0; border-block: 1px solid #123232; }
+.money dt { color: #9db3b3; }
+.money dd { font-size: 24px; color: #fff; font-variant-numeric: tabular-nums; }
+.money .note { color: #9db3b3; margin-top: 12px; }
+.money .error { color: #ff8a8a; margin-top: 20px; }
+.money .scroll { overflow-x: auto; margin-top: 12px; }
+.money table { width: 100%; border-collapse: collapse; }
+.money th, .money td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid #0d2626; white-space: nowrap; }
+.money th { color: #9db3b3; font-weight: 500; }
+.money .num { text-align: right; padding-right: 24px; font-variant-numeric: tabular-nums; }

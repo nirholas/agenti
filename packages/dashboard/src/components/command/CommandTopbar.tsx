@@ -47,6 +47,7 @@ export function CommandTopbar() {
         <span className="swarm-text-dim" style={{ fontSize: 9, fontFamily: 'var(--mono)' }}>
           AI AGENT MONITOR
         </span>
+        <a href="/money" style={{ fontSize: 11, color: '#00ffcc', textDecoration: 'none' }}>Earnings and spending</a>
       </div>
 
       {/* Center: connection + networks */}
