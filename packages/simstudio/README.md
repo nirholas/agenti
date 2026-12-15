@@ -17,7 +17,7 @@ npm install @agenti/simstudio
 
 ```bash
 npx agenti-simstudio
-# listening on http://localhost:3000, health at /health
+# listening on http://localhost:3200, health at /health
 ```
 
 Point a Sim Studio custom tool at the routes below. `GET /health` lists every
@@ -41,9 +41,9 @@ deployment is reachable from the canvas.
 Example:
 
 ```bash
-curl -X POST http://localhost:3000/tools/market/price \
+curl -X POST http://localhost:3200/tools/market/price \
   -H 'Content-Type: application/json' \
-  -d '{"coin":"solana"}'
+  -d '{"coinId":"solana"}'
 ```
 
 Set `SOLANA_RPC_URL` to use your own RPC instead of the public mainnet endpoint.
@@ -61,7 +61,7 @@ caller who can reach these routes can spend whatever key they present.
 import { createSimStudioBridge } from '@agenti/simstudio'
 import { serve } from '@hono/node-server'
 
-serve({ fetch: createSimStudioBridge().fetch, port: 3000 })
+serve({ fetch: createSimStudioBridge().fetch, port: 3200 })
 ```
 
 `@agenti/simstudio/tools` and `@agenti/simstudio/blocks` export the tool and

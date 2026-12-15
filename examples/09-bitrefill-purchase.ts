@@ -1,94 +1,45 @@
 /**
- * Example 9: Buy an Amazon gift card with USDC via Bitrefill
+ * Example 9: Buy a gift card with USDC on Base through Bitrefill
  *
- * Flow:
- *   1. Search for "Amazon" gift cards
- *   2. Create a USDC invoice (returns payment address + amount)
- *   3. agent.pay() handles x402 or direct USDC transfer
- *   4. Poll until order completes and redemption code is ready
- *   5. Print redemption code
+ * This spends real money. Without CONFIRM=yes it stops after showing the product.
  *
- * Run:
- *   EVM_KEY=0x... BITREFILL_API_KEY=... npx tsx examples/09-bitrefill-purchase.ts
+ *   EVM_KEY=0x... BITREFILL_API_KEY=... CONFIRM=yes npx tsx 09-bitrefill-purchase.ts
+ *
+ * Optional: QUERY (default "Amazon"), COUNTRY (default "US"), MAX_USDC (default "30").
  */
-
 import { agenti } from '@agenti/sdk'
-import { searchProducts, createInvoice, waitForOrder } from '@agenti/sdk'
+import { BitrefillClient } from '@agenti/plugin-bitrefill'
 
-const EVM_KEY = process.env.EVM_KEY as `0x${string}`
-const BITREFILL_API_KEY = process.env.BITREFILL_API_KEY ?? ''
+const { EVM_KEY, BITREFILL_API_KEY, QUERY = 'Amazon', COUNTRY = 'US', MAX_USDC = '30', CONFIRM } = process.env
+if (!EVM_KEY || !BITREFILL_API_KEY) throw new Error('Set EVM_KEY and BITREFILL_API_KEY')
 
-if (!EVM_KEY || !BITREFILL_API_KEY) {
-  console.error('Set EVM_KEY and BITREFILL_API_KEY env vars')
-  process.exit(1)
-}
+const bitrefill = new BitrefillClient({ apiKey: BITREFILL_API_KEY })
+const products = await bitrefill.search(QUERY, { country: COUNTRY })
+const product = products.find((p) => p.inStock !== false && p.packages.length > 0)
+const choice = product?.packages[0]
+if (!product || !choice) throw new Error(`No ${QUERY} product with fixed values is in stock in ${COUNTRY}`)
+console.log(`${product.name}: ${choice.value} ${product.currency ?? ''}`)
 
-const config = {
-  apiKey: BITREFILL_API_KEY,
-  testMode: process.env.BITREFILL_TEST_MODE === 'true',
-}
-
-// 1. Search for Amazon gift cards
-console.log('Searching for Amazon gift cards...')
-const products = await searchProducts(config, 'Amazon', { country: 'US', type: 'giftcard' })
-console.log(`Found ${products.length} products`)
-
-const amazon = products[0]
-if (!amazon) {
-  console.error('No Amazon gift cards found')
-  process.exit(1)
-}
-
-console.log(`Selected: ${amazon.name} — denominations: $${amazon.denominations.join(', $')}`)
-
-// 2. Create a USDC invoice for a $25 gift card
-const denomination = amazon.denominations.find((d) => d === 25) ?? amazon.denominations[0]
-if (denomination === undefined) {
-  console.error(`${amazon.name} has no purchasable denominations.`)
-  process.exit(1)
-}
-console.log(`Creating USDC invoice for $${denomination}...`)
-
-const invoice = await createInvoice(config, {
-  productId: amazon.id,
-  value: denomination,
-  paymentMethod: 'usdc',
-  deliveryEmail: 'agent@example.com',
-})
-
-console.log(`Invoice created: ${invoice.id}`)
-console.log(`Pay ${invoice.amountDue} ${invoice.currency} to ${invoice.paymentAddress}`)
-console.log(`Expires: ${new Date(invoice.expiresAt * 1000).toISOString()}`)
-
-// 3. Use agent.pay() to settle the USDC payment (handles x402 or direct transfer)
-const agent = agenti({ evm: { privateKey: EVM_KEY } })
-
-// Construct a payment URL for the invoice address (direct USDC transfer via x402)
-const paymentUrl = `https://api.bitrefill.com/v2/invoices/${invoice.id}/pay`
-console.log('Sending USDC payment...')
-
-try {
-  const payResponse = await agent.pay(paymentUrl, {
-    method: 'POST',
-    body: JSON.stringify({ payment_method: 'usdc', amount: invoice.amountDue }),
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${BITREFILL_API_KEY}`,
-    },
-  })
-  console.log('Payment response:', payResponse.status)
-} catch (err) {
-  console.log('Note: Direct payment API may require manual USDC transfer to:', invoice.paymentAddress)
-  console.log('Amount:', invoice.amountDue, invoice.currency)
-}
-
-// 4. Wait for the order to complete
-console.log('Waiting for order to complete...')
-const order = await waitForOrder(config, invoice.id, { timeoutMs: 120_000 })
-
-console.log(`Order status: ${order.status}`)
-if (order.redemptionCode) {
-  console.log(`Redemption code: ${order.redemptionCode}`)
+if (CONFIRM !== 'yes') {
+  console.log('Set CONFIRM=yes to buy it.')
 } else {
-  console.log('Order:', JSON.stringify(order, null, 2))
+  const invoice = await bitrefill.createInvoice({
+    products: [{ productId: product.id, packageId: choice.id }],
+    paymentMethod: 'usdc_base',
+  })
+  const { address, price } = invoice.payment
+  if (!address || !price) throw new Error(`Invoice ${invoice.id} has no payment details`)
+
+  // Bitrefill needs the exact amount at the exact address. maxAmount stops a surprise price.
+  const agent = agenti({ evm: { privateKey: EVM_KEY as `0x${string}` } })
+  const payment = await agent.send({ to: address, amount: price, token: 'USDC', chain: 'base', maxAmount: MAX_USDC })
+  console.log(`Paid ${price} USDC: ${payment.explorerUrl ?? payment.hash}`)
+
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const current = await bitrefill.getInvoice(invoice.id)
+    console.log(`Invoice ${current.id}: ${current.status}`)
+    if (['complete', 'blocked', 'denied', 'payment_error'].includes(current.status)) break
+    await new Promise((resolve) => setTimeout(resolve, 5_000))
+  }
+  // The redemption code is like cash, so this does not print it. Read it with bitrefill.getOrder(id).
 }

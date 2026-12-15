@@ -46,14 +46,14 @@ export function createSimStudioBridge() {
   // ── Payment tools ────────────────────────────────────────────────────────
 
   app.post('/tools/pay', async (c) => {
-    const { url, method = 'GET', evmPrivateKey, solanaPrivateKey } = await c.req.json()
+    const { url, method = 'GET', evmPrivateKey, solanaPrivateKey } = await c.req.json<{ url?: string; method?: string; evmPrivateKey?: string; solanaPrivateKey?: string }>()
     if (!url || !evmPrivateKey) {
       return c.json({ success: false, output: {}, error: 'url and evmPrivateKey are required' }, 400)
     }
     try {
       const instance = agenti({
         evm: { privateKey: evmPrivateKey as `0x${string}` },
-        ...(solanaPrivateKey ? { solana: { privateKey: solanaPrivateKey } } : {}),
+        ...(solanaPrivateKey ? { solana: { privateKey: bs58.decode(solanaPrivateKey) } } : {}),
       })
       let paymentMade = false
       let payAmount: string | undefined
@@ -85,13 +85,13 @@ export function createSimStudioBridge() {
   })
 
   app.post('/tools/balance', async (c) => {
-    const { evmAddress, solanaAddress, heliusApiKey } = await c.req.json()
+    const { evmAddress, solanaAddress, heliusApiKey } = await c.req.json<{ evmAddress?: string; solanaAddress?: string; heliusApiKey?: string }>()
     if (!evmAddress) {
       return c.json({ success: false, output: {}, error: 'evmAddress is required' }, 400)
     }
     try {
       const { getBalances } = await import('@agenti/sdk')
-      const balances = await getBalances(evmAddress, solanaAddress, heliusApiKey)
+      const balances = await getBalances(evmAddress, solanaAddress ?? '', heliusApiKey)
       const usdc = balances.find((b) => b.token === 'USDC')?.amount ?? '0'
       const sol = balances.find((b) => b.token === 'SOL')?.amount ?? '0'
       const parts = balances.map((b) => `${b.amount} ${b.token} (${b.chain})`)
@@ -110,7 +110,7 @@ export function createSimStudioBridge() {
   })
 
   app.post('/tools/receive', async (c) => {
-    const { amount, token, chain, evmAddress, solanaAddress } = await c.req.json()
+    const { amount, token, chain, evmAddress, solanaAddress } = await c.req.json<{ amount?: number | string; token?: string; chain?: string; evmAddress?: string; solanaAddress?: string }>()
     if (!amount || !token || !chain) {
       return c.json({ success: false, output: {}, error: 'amount, token, chain are required' }, 400)
     }
@@ -147,7 +147,7 @@ export function createSimStudioBridge() {
   // ── Market data tools ────────────────────────────────────────────────────
 
   app.post('/tools/market/price', async (c) => {
-    const { coinId, currency = 'usd' } = await c.req.json()
+    const { coinId, currency = 'usd' } = await c.req.json<{ coinId?: string; currency?: string }>()
     if (!coinId) return c.json({ success: false, output: {}, error: 'coinId is required' }, 400)
     try {
       const data = await getCoinPrice(coinId, currency)
@@ -158,7 +158,7 @@ export function createSimStudioBridge() {
   })
 
   app.post('/tools/market/trending', async (c) => {
-    const { limit = 10 } = await c.req.json()
+    const { limit = 10 } = await c.req.json<{ limit?: number }>()
     try {
       const coins = await getTrendingCoins(limit)
       return c.json({ success: true, output: { coins } })
@@ -168,7 +168,7 @@ export function createSimStudioBridge() {
   })
 
   app.post('/tools/market/tvl', async (c) => {
-    const { protocol } = await c.req.json()
+    const { protocol } = await c.req.json<{ protocol?: string }>()
     if (!protocol) return c.json({ success: false, output: {}, error: 'protocol is required' }, 400)
     try {
       const data = await getProtocolTvl(protocol)
@@ -179,7 +179,7 @@ export function createSimStudioBridge() {
   })
 
   app.post('/tools/market/news', async (c) => {
-    const { query, limit = 10 } = await c.req.json()
+    const { query, limit = 10 } = await c.req.json<{ query?: string; limit?: number }>()
     try {
       const articles = await getCryptoNews(query, limit)
       return c.json({ success: true, output: { articles } })
@@ -191,7 +191,7 @@ export function createSimStudioBridge() {
   // ── Solana trading tools ─────────────────────────────────────────────────
 
   app.post('/tools/solana/token-price', async (c) => {
-    const { mint } = await c.req.json()
+    const { mint } = await c.req.json<{ mint?: string }>()
     if (!mint) return c.json({ success: false, output: {}, error: 'mint is required' }, 400)
     try {
       const state = await getCoinState(mint)
@@ -211,7 +211,7 @@ export function createSimStudioBridge() {
   })
 
   app.post('/tools/solana/buy', async (c) => {
-    const { mint, solAmount, solanaPrivateKey, slippageBps = 100 } = await c.req.json()
+    const { mint, solAmount, solanaPrivateKey, slippageBps = 100 } = await c.req.json<{ mint?: string; solAmount?: number; solanaPrivateKey?: string; slippageBps?: number }>()
     if (!mint || !solAmount || !solanaPrivateKey) {
       return c.json({ success: false, output: {}, error: 'mint, solAmount, solanaPrivateKey required' }, 400)
     }
@@ -232,7 +232,7 @@ export function createSimStudioBridge() {
   })
 
   app.post('/tools/solana/sell', async (c) => {
-    const { mint, tokenAmount, solanaPrivateKey, slippageBps = 100 } = await c.req.json()
+    const { mint, tokenAmount, solanaPrivateKey, slippageBps = 100 } = await c.req.json<{ mint?: string; tokenAmount?: number; solanaPrivateKey?: string; slippageBps?: number }>()
     if (!mint || !tokenAmount || !solanaPrivateKey) {
       return c.json({ success: false, output: {}, error: 'mint, tokenAmount, solanaPrivateKey required' }, 400)
     }
@@ -253,7 +253,7 @@ export function createSimStudioBridge() {
   })
 
   app.post('/tools/solana/smart-wallet', async (c) => {
-    const { walletAddress } = await c.req.json()
+    const { walletAddress } = await c.req.json<{ walletAddress?: string }>()
     if (!walletAddress) return c.json({ success: false, output: {}, error: 'walletAddress is required' }, 400)
     try {
       const [smartResult, tradesResult] = await Promise.allSettled([

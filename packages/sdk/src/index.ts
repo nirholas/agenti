@@ -144,10 +144,6 @@ export type {
   GlobalStats,
 } from './market-data.js'
 
-// Bitrefill — gift cards, eSIMs, and mobile top-ups via crypto
-export { searchProducts, createInvoice, waitForOrder, getFeaturedProducts } from './bitrefill.js'
-export type { BitrefillProduct, BitrefillInvoice, BitrefillOrder, BitrefillConfig } from './bitrefill.js'
-
 // BNB Chain
 export { bnb, getBnbTokenPrice, swapBnbTokens, parseUnits } from './bnb.js'
 export type { BNBConfig, BNBInstance } from './bnb.js'

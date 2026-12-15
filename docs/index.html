@@ -55,7 +55,7 @@
           "name": "What is agenti?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "An MCP server and TypeScript SDK that give an AI agent a wallet, so it can pay x402 APIs, receive payments, check balances, read market data and trade on Solana. The MCP server registers 118 tools."
+            "text": "An MCP server and TypeScript SDK that give an AI agent a wallet, so it can pay x402 APIs, receive payments, check balances, read market data and trade on Solana. The MCP server registers 124 tools."
           }
         },
         {
@@ -198,7 +198,7 @@ footer.site{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--mut
 
 <section id="features"><h2 class="sec">What it does</h2><p class="sub">Capabilities in this repository.</p><div class="grid">
   <div class="card"><h3>Pay x402 APIs</h3><p><code>agent.pay(url)</code> answers a 402 by signing the payment with the agent's own wallet, then retries. Spend is capped with <code>maxAmount</code>.</p></div>
-  <div class="card"><h3>MCP server, 118 tools</h3><p>Wallet, payment, market-data and Solana tools for Claude, Cursor, Windsurf and other MCP clients.</p></div>
+  <div class="card"><h3>MCP server, 124 tools</h3><p>Wallet, payment, market-data and Solana tools for Claude, Cursor, Windsurf and other MCP clients.</p></div>
   <div class="card"><h3>Check balances, receive USDC</h3><p><code>agent.balance()</code> reports USDC on Base and SOL. <code>agent.receive()</code> creates an invoice that expires in 30 minutes.</p></div>
   <div class="card"><h3>Trade on Solana</h3><p>Buy and sell pump.fun coins on the bonding curve or the AMM, and watch for graduation.</p></div>
   <div class="card"><h3>Charge for your own API</h3><p>Express, Next.js and Hono helpers return a 402, settle the payment, then run your handler. <code>@agenti/gateway</code> paywalls MCP tools.</p></div>
@@ -230,7 +230,7 @@ const response = await agent.pay('https://api.example.com/premium-data')</code><
 
 <section id="faq" class="faq">
   <h2 class="sec">FAQ</h2>
-    <details><summary>What is agenti?</summary><p>An MCP server and TypeScript SDK that give an AI agent a wallet, so it can pay x402 APIs, receive payments, check balances, read market data and trade on Solana. The MCP server registers 118 tools.</p></details>
+    <details><summary>What is agenti?</summary><p>An MCP server and TypeScript SDK that give an AI agent a wallet, so it can pay x402 APIs, receive payments, check balances, read market data and trade on Solana. The MCP server registers 124 tools.</p></details>
     <details><summary>How do I install it?</summary><p>The packages are not on npm yet. Clone the repository, run pnpm install and pnpm build, then point your MCP client at packages/mcp/dist/bin.js. You need Node.js 22.20 or newer (or 24.5+) and pnpm 9.</p></details>
     <details><summary>Does it need an API key?</summary><p>agenti has no account or API key. Read-only market tools need no key. Tools that move money need a wallet key in the server environment (AGENTI_EVM_PRIVATE_KEY or AGENTI_SOLANA_PRIVATE_KEY). A few tools use optional third-party keys: HELIUS_API_KEY, BITREFILL_API_KEY and BSCSCAN_API_KEY.</p></details>
     <details><summary>What does it cost?</summary><p>The repository adds no fee of its own. A payment goes to the seller of the resource. On EVM the payer signs an EIP-3009 authorization and the facilitator pays the gas. On Solana the payer submits the transfer, so the wallet needs a little SOL for network fees.</p></details>

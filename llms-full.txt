@@ -44,9 +44,10 @@ Right now, if an AI agent needs to pay for an API, buy a resource, compensate an
 **What is in this repository:**
 
 - **An SDK** so developers can give an agent financial capability: custom LLM loops, LangChain, the Vercel AI SDK and ElizaOS adapters
-- **An MCP server** (118 tools) so Claude, Cursor, Windsurf and any MCP-compatible client can use money as a native tool without writing code
+- **An MCP server** (124 tools, plus optional plugins) so Claude, Cursor, Windsurf and any MCP-compatible client can use money as a native tool without writing code
 - **A protocol layer** built on open standards (x402, EIP-3009) so payments interoperate across frameworks, chains and wallets
 - **Paywall tooling** to charge other agents for your own API or MCP tools
+- **Spending controls**: dollar budgets, human approvals, spending reports and an audit log
 
 The domain is `agenti.cash`. The name is the mission.
 
@@ -62,11 +63,20 @@ The domain is `agenti.cash`. The name is the mission.
 | `@agenti/market` | 59 market, news, DeFi and on-chain data tools | [packages/market](./packages/market) |
 | `@agenti/gateway` | Paywall any Express API or MCP server with x402 (Base and Solana) on the official `@x402/*` packages | [packages/gateway](./packages/gateway) |
 | `@agenti/facilitator` | Self-hosted x402 facilitator (Ethereum, Base, Arbitrum, Polygon, Solana) | [packages/facilitator](./packages/facilitator) |
-| `@agenti/cli` | `agenti generate` turns a verified contract into an MCP server | [packages/cli](./packages/cli) |
+| `@agenti/cli` | `agenti send`, `pay` and `balance` from encrypted wallets; `agenti generate` turns a verified contract into an MCP server | [packages/cli](./packages/cli) |
 | `@agenti/a2a` | Agent-to-agent merchant helpers | [packages/a2a](./packages/a2a) |
+| `@agenti/treasury` | Budgets, approvals, top-up, reports and CSV, webhooks, Safe multisig, audit log, tax and compliance helpers | [packages/treasury](./packages/treasury) |
+| `@agenti/trust` | ERC-8004 reputation, DIDs, payment credentials, `.well-known/agent.json`, agent registry, trust checks | [packages/trust](./packages/trust) |
+| `@agenti/commerce` | Payment channels, streams, invoices, escrow, negotiation, pipelines, netting, revenue splits | [packages/commerce](./packages/commerce) |
+| `@agenti/contracts` | Escrow and M-of-N attestor contracts (Solidity, not audited) | [packages/contracts](./packages/contracts) |
+| `@agenti/server` | Turn a function into a paid endpoint, with a live WebSocket spending feed | [packages/server](./packages/server) |
+| `@agenti/plugin-*` | Stripe, Bitrefill, Uniswap, Bridge (LI.FI), PayPal, Lightning | [plugins-registry](./packages/plugins-registry) |
+| `@agenti/chain` | Launch kit and local devnet for Agenti Chain. No public network exists yet | [packages/chain](./packages/chain) |
 | `@agenti/mcp-binance` | Binance MCP server | [packages/mcp-binance](./packages/mcp-binance) |
 | `@agenti/simstudio` | Sim Studio MCP server | [packages/simstudio](./packages/simstudio) |
-| `agenti` (Python) | EVM x402 client and CrewAI tools, not on PyPI | [packages/sdk-python](./packages/sdk-python) |
+| `agenti` (Python) | x402 client for EVM and Solana, and CrewAI tools, not on PyPI | [packages/sdk-python](./packages/sdk-python) |
+| `agenti` (Go) | x402 client, wallet and balances | [packages/sdk-go](./packages/sdk-go) |
+| `agenti` (Rust) | x402 client, wallet and balances, not on crates.io | [packages/sdk-rust](./packages/sdk-rust) |
 
 The npm names above are the names the packages will publish under. Inside the clone, import them through the pnpm workspace, as the [examples](./examples) do.
 
@@ -113,6 +123,16 @@ const balances = await agent.balance()
 //   { token: 'USDC', amount: '42.00', chain: 'base' },
 //   { token: 'SOL',  amount: '1.5',   chain: 'solana' }
 // ]
+
+// Every supported chain in one call. Chains that could not be read are in `errors`, never shown as zero.
+const { balances: all, totals, errors } = await agent.balances()
+```
+
+### Send to an address or a name
+
+```ts
+// ENS, SNS or a plain address. Refuses anything over maxAmount.
+await agent.send({ to: 'agent.eth', amount: '5', token: 'USDC', chain: 'base', maxAmount: '10' })
 ```
 
 ### Receive payments
@@ -134,7 +154,7 @@ const invoice = await agent.receive({ amount: 5, token: 'USDC', chain: 'base' })
 
 ## MCP Server: Plug Into Any LLM
 
-The `@agenti/mcp` package exposes wallet, payment, market-data and Solana tools to any MCP client, with no code. It registers 118 tools; the full list is in the [`@agenti/mcp` README](./packages/mcp#tools). Every tool that signs something takes its key from the server's environment, never from the model.
+The `@agenti/mcp` package exposes wallet, payment, market-data and Solana tools to any MCP client, with no code. It registers 124 tools, plus those of any plugin you turn on; the full list is in the [`@agenti/mcp` README](./packages/mcp#tools). Every tool that signs something takes its key from the server's environment, never from the model.
 
 The server binary is `packages/mcp/dist/bin.js` after `pnpm build`. Use the absolute path of your clone. Once the package is on npm, replace the command with `npx -y @agenti/mcp`.
 
@@ -163,21 +183,43 @@ Add this to the client's MCP servers configuration (`claude_desktop_config.json`
 }
 ```
 
-Both keys are optional. Read-only tools (prices, TVL, news, token data) work with no wallet. Anything that moves money needs the matching key. `AGENTI_MNEMONIC` is also read, by the wallet-derivation tools. Optional variables: `SOLANA_RPC_URL`, `HELIUS_API_KEY`, `BITREFILL_API_KEY`, `BSCSCAN_API_KEY`.
+Both keys are optional. Read-only tools (prices, TVL, news, token data) work with no wallet. Anything that moves money needs the matching key. `AGENTI_MNEMONIC` is also read, by the wallet-derivation tools. See [Budgets and approvals](#budgets-and-approvals) before you give an agent real money. Optional variables: `SOLANA_RPC_URL`, `HELIUS_API_KEY`, `BITREFILL_API_KEY`, `BSCSCAN_API_KEY`.
 
 ### Tool groups
 
 | Group | Example tools |
 |---|---|
-| Wallet and payments | `get_balance`, `pay`, `create_invoice`, `check_payment`, `verify_payment_receipt`, `sign_message`, `derive_wallet` |
+| Wallet and payments | `get_balance`, `get_all_balances`, `resolve_name`, `pay`, `send`, `create_invoice`, `check_payment`, `verify_payment_receipt`, `sign_message`, `derive_wallet` |
 | Paid MCP tools on other servers | `list_mcp_tools`, `call_mcp_tool` (pays with x402, capped by `max_amount`, $1 by default) |
 | Market data | `get_coin_price`, `get_trending_coins`, `get_ohlcv`, `get_protocol_tvl`, `get_crypto_news` |
 | Solana | `solana_swap`, `solana_transfer`, `jupiter_quote`, `pump_buy`, `pump_sell`, `watch_pump_graduations` |
-| Other | BNB Chain (`bnb_*`), Bitrefill gift cards (`bitrefill_*`), wallet intelligence (`gmgn_*`, `get_top_wallets`) |
+| Budget | `budget_status`, `spending_report`, `request_payment_approval`, `get_payment_approval` |
+| Trust | `check_agent`, `search_agent_registry`, `resolve_did`, `verify_payment` |
+| Other | BNB Chain (`bnb_*`), wallet intelligence (`gmgn_*`, `get_top_wallets`) |
 
 `create_wallet` and `generate_mnemonic` are disabled by default because they would return a private key or seed phrase into the model's context. Set `AGENTI_MCP_ALLOW_SECRETS=1` for throwaway development wallets only.
 
 Once configured, you can tell the model: *"Pay for this API and summarize the response"*.
+
+### Budgets and approvals
+
+Set a dollar budget in the server's environment. The model can read it but not change it.
+
+```json
+{
+  "AGENTI_BUDGET": "{\"dailyLimitUsd\":\"20\",\"perPaymentMaxUsd\":\"5\",\"approvalThresholdUsd\":\"2\"}",
+  "AGENTI_DATA_DIR": "/absolute/path/to/agenti-data",
+  "AGENTI_APPROVER_TOKEN": "a-long-random-secret",
+  "AGENTI_SCREEN_OFAC": "1"
+}
+```
+
+- The price is checked and reserved before anything is signed. Over the limit, nothing is signed.
+- Payments at or above `approvalThresholdUsd` wait for a person. With `AGENTI_APPROVER_TOKEN` set, the approval page runs on `http://127.0.0.1:3403`. An approval covers one exact amount and payee, and works once.
+- While a budget is set, tools whose cost it cannot measure in dollars, such as swaps, are refused. Allow one by adding it to `allowUnbudgetedTools`, and limit it with `AGENTI_POLICY`.
+- A budget binds this server. Anyone who has the private key can go around it, so fund the agent's wallet with what you can afford to lose.
+
+`AGENTI_PLUGINS=stripe,lightning` turns plugins on. Their tools that move money refuse to run until you name them in `AGENTI_PLUGIN_FUND_TOOLS`. The earnings and spending page in [`packages/dashboard`](./packages/dashboard) reads the same data directory; set `AGENTI_DASHBOARD_TOKEN` and open `/money`.
 
 ### HTTP transport
 
@@ -630,84 +672,87 @@ SOLANA_PRIVATE_KEY=<key> npx tsx 01-buy-a-coin.ts
 
 ## Roadmap
 
-The current release is v0.1, the foundation. Here's where this goes:
+A ticked item is built, tested and in this repository. "Tested" means unit tests plus local forks or a local node: apart from read-only calls, nothing new here has moved real money yet. No package is on a public registry. [docs/roadmap-sources.md](./docs/roadmap-sources.md) lists what each item is built on and how it was checked.
 
 ### v0.2, Multi-token, Multi-chain
-- [ ] USDC on Arbitrum, Ethereum, Polygon
-- [ ] USDT support across chains
-- [ ] Native ETH and SOL payments (not just stablecoins)
-- [ ] Multi-chain balance aggregation in a single call
-- [ ] ENS + SNS address resolution (`agent.pay('agent.eth')`)
-- [ ] Token price oracle integration (pay in any token, settle in USDC)
+- [x] USDC on Arbitrum, Ethereum, Polygon
+- [x] USDT support across chains
+- [x] Native ETH and SOL payments (not just stablecoins)
+- [x] Multi-chain balance aggregation in a single call
+- [x] ENS + SNS address resolution (`agent.pay('agent.eth', { amount: '1' })`)
+- [x] Token price oracle integration (pay in any token, settle in USDC)
 
 ### v0.3, Agent Identity
-- [ ] ERC-8004 on-chain agent identity registration (22 EVM chains)
-- [ ] Agent wallet addresses linked to on-chain identity NFTs
-- [ ] Agent reputation scoring derived from payment history
-- [ ] Discoverable payment endpoints via `.well-known/agent.json`
-- [ ] DID (Decentralized Identifier) support for agent wallets
-- [ ] Verifiable credential issuance for agent payment history
+- [x] ERC-8004 on-chain agent identity registration (20 EVM mainnets)
+- [x] Agent wallet addresses linked to on-chain identity NFTs
+- [x] Agent reputation scoring derived from payment history
+- [x] Discoverable payment endpoints via `.well-known/agent.json`
+- [x] DID (Decentralized Identifier) support for agent wallets
+- [x] Verifiable credential issuance for agent payment history
 
 ### v0.4, Agent-to-Agent Payments
-- [ ] Direct A2A payments: orchestrator agent pays sub-agents for completed work
-- [ ] Payment channels, off-chain micropayment streams, settle on demand
-- [ ] Task invoicing, agent emits invoice, orchestrator pays on completion
-- [ ] Multi-party escrow for trustless agent coordination
-- [ ] Atomic task + payment (pay only if the task output passes a verifier)
-- [ ] Negotiation protocol, agents bid on tasks, lowest bid wins
+- [x] Direct A2A payments: orchestrator agent pays sub-agents for completed work
+- [x] Payment channels, off-chain micropayment streams, settle on demand (EVM tested on a fork; Solana set up, not yet run)
+- [x] Task invoicing, agent emits invoice, orchestrator pays on completion
+- [x] Multi-party escrow for trustless agent coordination (contracts not audited or deployed)
+- [x] Atomic task + payment (pay only if the task output passes a verifier)
+- [x] Negotiation protocol, agents bid on tasks, lowest bid wins
 
 ### v0.5, Budgets & Spending Controls
-- [ ] Per-session spending limits for AI agents
-- [ ] Allowlists for approved payment recipients
-- [ ] Budget delegation, parent agent allocates sub-budget to child agents
-- [ ] Automatic top-up when balance falls below threshold
-- [ ] Human approval gates for payments above configurable threshold
-- [ ] Spending analytics, where did the agent spend, on what, when
-- [ ] Role-based payment policies for multi-agent systems
+- [x] Per-session spending limits for AI agents
+- [x] Allowlists for approved payment recipients
+- [x] Budget delegation, parent agent allocates sub-budget to child agents
+- [x] Automatic top-up when balance falls below threshold
+- [x] Human approval gates for payments above configurable threshold
+- [x] Spending analytics, where did the agent spend, on what, when
+- [x] Role-based payment policies for multi-agent systems
 
 ### v0.6, Earning & Yield
-- [ ] x402-gate your own agent's capabilities, earn when others use you
-- [ ] Idle balance yield via USDs (Sperax), 8-25% APY, auto-compound
-- [ ] Payment streaming, agents earn per-second for ongoing subscriptions
-- [ ] Revenue sharing between agent operator and agent owner
-- [ ] Earnings dashboard with CSV export for accounting
-- [ ] Tax reporting helpers (cost basis, realized gains)
+- [x] x402-gate your own agent's capabilities, earn when others use you
+- [x] Idle balance in USDs (Sperax), with realized yield measured from chain data. Yield varies and can be zero
+- [x] Payment streaming, agents earn per-second for ongoing subscriptions
+- [x] Revenue sharing between agent operator and agent owner
+- [x] Earnings dashboard with CSV export for accounting
+- [x] Tax reporting helpers (cost basis, realized gains)
 
 ### v0.7, Plugin Ecosystem
-- [ ] `@agenti/plugin-stripe`, agents accept card payments, cash out to bank
-- [ ] `@agenti/plugin-bitrefill`, buy gift cards, eSIMs, mobile top-ups with agent balance
-- [ ] `@agenti/plugin-uniswap`, auto-swap to correct token before payment
-- [ ] `@agenti/plugin-bridge`, cross-chain: hold SOL, pay USDC on Base transparently
-- [ ] `@agenti/plugin-paypal`, fiat on/off ramp for agents
-- [ ] `@agenti/plugin-lightning`, Bitcoin Lightning payments
-- [ ] Plugin registry at `agenti.cash/plugins`
+- [x] `@agenti/plugin-stripe`, agents accept card payments, cash out to bank (not yet run against a live account)
+- [x] `@agenti/plugin-bitrefill`, buy gift cards, eSIMs, mobile top-ups (not yet run against a live account)
+- [x] `@agenti/plugin-uniswap`, auto-swap to correct token before payment
+- [x] `@agenti/plugin-bridge`, cross-chain: hold SOL, pay USDC on Base (live quotes checked, no full transfer yet)
+- [x] `@agenti/plugin-paypal`, fiat on/off ramp for agents (not yet run against a live account)
+- [x] `@agenti/plugin-lightning`, Bitcoin Lightning payments (not yet run against a live wallet)
+- [x] Plugin registry at `agenti.cash/plugins`
 
 ### v0.8, Developer Tooling
-- [ ] `agenti-server`, one decorator turns any function into a paid API endpoint
-- [ ] Real-time spending dashboard with WebSocket balance updates
-- [ ] Webhooks, fire on payment sent, payment received, low balance, earn event
-- [ ] TypeScript SDK expanded to 20+ chains via Viem + Solana Kit
-- [ ] Publish the Python SDK (`packages/sdk-python`, EVM only today) to PyPI and add Solana
-- [ ] **Go SDK**, for high-performance agent infrastructure
-- [ ] Rust SDK, for on-chain programs and ultra-low-latency agents
-- [ ] CLI payments: `agenti send 5 USDC to 0x... --from my-agent` (`@agenti/cli` today only generates MCP servers)
-- [ ] Postman / Bruno collection for testing paid APIs
+- [x] `@agenti/server`, one decorator turns any function into a paid API endpoint
+- [x] Real-time spending dashboard with WebSocket balance updates
+- [x] Webhooks, fire on payment sent, payment received, low balance, earn event
+- [x] TypeScript SDK expanded to 20+ chains via Viem and Solana web3.js
+- [x] Solana support in the Python SDK
+- [ ] Publish the Python SDK to PyPI (the package builds and passes `twine check`)
+- [x] **Go SDK**, over the official x402 Go module
+- [x] Rust SDK, over the `r402` crate
+- [x] CLI payments: `agenti send 5 USDC to 0x... --from my-agent`
+- [x] Postman / Bruno collection for testing paid APIs
 
 ### v0.9, Enterprise & Compliance
-- [ ] Multi-sig agent wallets (require N-of-M approvals above threshold)
-- [ ] Audit logs, immutable on-chain record of all agent payments
-- [ ] SOC 2 compliance helpers for enterprise agentic deployments
-- [ ] VASP compliance tooling for regulated environments
-- [ ] Batch payments, one transaction settles thousands of micropayments
-- [ ] Gas abstraction, agents never need to manage gas tokens
+- [x] Multi-sig agent wallets (require N-of-M approvals above threshold)
+- [x] Audit logs, hash-chained, with the root recorded on chain
+- [x] SOC 2 evidence export (does not make you compliant; an auditor decides that)
+- [x] Travel Rule messages (IVMS101) and OFAC address screening
+- [x] Batch payments, one transaction settles many micropayments
+- [x] Gas abstraction, agents can send stablecoins without gas tokens
 
 ### v1.0, The Agent Payment Network
-- [ ] Public agent registry, discover agents that accept payment, what they offer, and their price
-- [ ] Composable agentic pipelines with automatic payment routing between steps
-- [ ] Cross-agent settlement batching, reduce on-chain cost of millions of micropayments
-- [ ] Agent payment reputation, fraud detection, blacklists, trust scores
-- [ ] Decentralized facilitator network, no single point of failure for x402 settlement
-- [ ] **Agenti Chain**, purpose-built L2 optimized for agent micropayments: instant finality, sub-cent fees, native x402 support
+- [x] Agent registry server, discover agents that accept payment, what they offer, and their price
+- [ ] A public registry anyone can use (the server is ready, hosting is not)
+- [x] Composable agentic pipelines with automatic payment routing between steps
+- [x] Cross-agent settlement batching, reduce on-chain cost of many micropayments
+- [x] Agent payment reputation, fraud detection, blacklists, trust scores
+- [x] Facilitator failover, so one facilitator going down does not stop payments
+- [ ] Decentralized facilitator network, run by independent operators
+- [ ] **Agenti Chain**, an L2 for agent micropayments. The [launch kit and local devnet](./packages/chain) work; the network is not launched
 
 ---
 
@@ -778,7 +823,7 @@ The current release is v0.1, the foundation. Here's where this goes:
 | Base Sepolia, Solana devnet | yes (testing) | yes | no |
 | BNB Chain | not x402 | no | `bnb_*` MCP tools and `bnb()` in the SDK |
 
-Other chains are on the roadmap below, not supported today.
+`agent.balances()` and `agent.send()` cover 25 EVM mainnets and Solana. The list is in [`packages/core/src/chains.ts`](./packages/core/src/chains.ts).
 
 ---
 
@@ -915,7 +960,7 @@ Agenti is not a replacement for the reference `@x402/*` packages. It builds on t
 
 ### What is agenti?
 
-An MCP server and TypeScript SDK that give an AI agent a wallet, so it can pay x402 APIs, receive payments, check balances, read market data and trade on Solana. The MCP server registers 118 tools.
+An MCP server and TypeScript SDK that give an AI agent a wallet, so it can pay x402 APIs, receive payments, check balances, read market data and trade on Solana. The MCP server registers 124 tools.
 
 ### How do I install it?
 
@@ -939,7 +984,7 @@ Not by default. The MCP server reads keys from its own environment, the `evm_pri
 
 ### How do I stop an agent from overspending?
 
-Pass `maxAmount` (smallest unit of the asset) to `agent.pay()` or `max_amount` to the `pay` and `call_mcp_tool` MCP tools. Without a limit, the SDK pays only well-known stablecoins and at most $1 per payment, which is the reference x402 client's default. Options above the limit are never signed.
+Pass `maxAmount` (smallest unit of the asset) to `agent.pay()` or `max_amount` to the `pay` and `call_mcp_tool` MCP tools. Without a limit, the SDK pays only well-known stablecoins and at most $1 per payment, which is the reference x402 client's default. Options above the limit are never signed. For limits across many payments, set a [budget](#budgets-and-approvals).
 
 ### Which chains work?
 
@@ -951,7 +996,7 @@ Use the commands and JSON in [MCP server](#mcp-server-plug-into-any-llm). Claude
 
 ### Does it work with Python?
 
-Partly. [`packages/sdk-python`](./packages/sdk-python) pays EVM x402 endpoints and has CrewAI tools, but it is not on PyPI and has no Solana support. From any language, you can instead run the MCP server or the gateway.
+Yes, from a clone. [`packages/sdk-python`](./packages/sdk-python) pays x402 endpoints on EVM and Solana and has CrewAI tools. It is not on PyPI yet. There are [Go](./packages/sdk-go) and [Rust](./packages/sdk-rust) SDKs too. From any language, you can instead run the MCP server or the gateway.
 
 ---
 
@@ -961,8 +1006,7 @@ Agenti is early. The agentic economy is being built right now and the financial 
 
 **What we need:**
 - SDK integrations for more AI frameworks (LangGraph, DSPy, Haystack, Semantic Kernel)
-- More chain support (Optimism, BSC, Monad, Berachain)
-- Python SDK: publish to PyPI and add Solana
+- Reports from real payments, above all on Solana and through the Stripe, PayPal and Lightning plugins
 - x402 server middleware for more frameworks (FastAPI, Nitro, Bun; Express, Next.js and Hono exist today)
 - Facilitator implementations for more networks
 - Battle testing, find edge cases in the payment flow

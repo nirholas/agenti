@@ -64,6 +64,8 @@ overrides:
   vue: ^3.5.44
   ws: ^8.23.0
   zod@<4.6.6: ^4.6.7
+  '@openzeppelin/contracts@<4.9.6': ^4.9.6
+  '@openzeppelin/contracts-upgradeable@<4.9.6': ^4.9.6
 
 importers:
 
@@ -96,6 +98,9 @@ importers:
       '@agenti/mcp':
         specifier: workspace:*
         version: link:../packages/mcp
+      '@agenti/plugin-bitrefill':
+        specifier: workspace:*
+        version: link:../packages/plugin-bitrefill
       '@agenti/sdk':
         specifier: workspace:*
         version: link:../packages/sdk
@@ -347,6 +352,9 @@ importers:
       '@agenti/sdk':
         specifier: workspace:*
         version: link:../sdk
+      '@agenti/treasury':
+        specifier: workspace:*
+        version: link:../treasury
       '@xyflow/react':
         specifier: ^13.1.0
         version: 13.1.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
@@ -929,9 +937,21 @@ importers:
       '@agenti/a2a':
         specifier: workspace:*
         version: link:../../packages/a2a
+      '@agenti/api-collections':
+        specifier: workspace:*
+        version: link:../../packages/api-collections
+      '@agenti/chain':
+        specifier: workspace:*
+        version: link:../../packages/chain
       '@agenti/cli':
         specifier: workspace:*
         version: link:../../packages/cli
+      '@agenti/commerce':
+        specifier: workspace:*
+        version: link:../../packages/commerce
+      '@agenti/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@agenti/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -944,12 +964,42 @@ importers:
       '@agenti/mcp-binance':
         specifier: workspace:*
         version: link:../../packages/mcp-binance
+      '@agenti/plugin-bitrefill':
+        specifier: workspace:*
+        version: link:../../packages/plugin-bitrefill
+      '@agenti/plugin-bridge':
+        specifier: workspace:*
+        version: link:../../packages/plugin-bridge
+      '@agenti/plugin-lightning':
+        specifier: workspace:*
+        version: link:../../packages/plugin-lightning
+      '@agenti/plugin-paypal':
+        specifier: workspace:*
+        version: link:../../packages/plugin-paypal
+      '@agenti/plugin-stripe':
+        specifier: workspace:*
+        version: link:../../packages/plugin-stripe
+      '@agenti/plugin-uniswap':
+        specifier: workspace:*
+        version: link:../../packages/plugin-uniswap
+      '@agenti/plugins-registry':
+        specifier: workspace:*
+        version: link:../../packages/plugins-registry
       '@agenti/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
+      '@agenti/server':
+        specifier: workspace:*
+        version: link:../../packages/server
       '@agenti/simstudio':
         specifier: workspace:*
         version: link:../../packages/simstudio
+      '@agenti/treasury':
+        specifier: workspace:*
+        version: link:../../packages/treasury
+      '@agenti/trust':
+        specifier: workspace:*
+        version: link:../../packages/trust
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@5.0.1)
@@ -3003,23 +3053,11 @@ packages:
     resolution: {integrity: sha512-3giAOQvZiH5F9bMlMiv8+GSPMeqg0dbaeo58/0SlA9sxSqZhnUtxzX9/2FzyhS9sWQf5S0GJE0AKBrFqjpeYcg==}
     engines: {node: '>=8.0.0'}
 
-  '@openzeppelin/contracts-upgradeable@4.5.2':
-    resolution: {integrity: sha512-xgWZYaPlrEOQo3cBj97Ufiuv79SPd8Brh4GcFYhPgb6WvAq4ppz8dWKL6h+jLAK01rUqMRp/TS9AdXgAeNvCLA==}
+  '@openzeppelin/contracts-upgradeable@4.9.6':
+    resolution: {integrity: sha512-m4iHazOsOCv1DgM7eD7GupTJ+NFVujRZt1wzddDPSVGpWdKq1SKkla5htKG7+IS4d2XOCtzkUNwRZ7Vq5aEUMA==}
 
-  '@openzeppelin/contracts-upgradeable@4.7.3':
-    resolution: {integrity: sha512-+wuegAMaLcZnLCJIvrVUDzA9z/Wp93f0Dla/4jJvIhijRrPabjQbZe6fWiECLaJyfn5ci9fqf9vTw3xpQOad2A==}
-
-  '@openzeppelin/contracts-upgradeable@4.8.3':
-    resolution: {integrity: sha512-SXDRl7HKpl2WDoJpn7CK/M9U4Z8gNXDHHChAKh0Iz+Wew3wu6CmFYBeie3je8V0GSXZAIYYwUktSrnW/kwVPtg==}
-
-  '@openzeppelin/contracts@4.5.0':
-    resolution: {integrity: sha512-fdkzKPYMjrRiPK6K4y64e6GzULR7R7RwxSigHS8DDp7aWDeoReqsQI+cxHV1UuhAqX69L1lAaWDxenfP+xiqzA==}
-
-  '@openzeppelin/contracts@4.7.3':
-    resolution: {integrity: sha512-dGRS0agJzu8ybo44pCIf3xBaPQN/65AIXNgK8+4gzKd5kbvlqyxryUYVLJv7fK98Seyd2hDZzVEHSWAh0Bt1Yw==}
-
-  '@openzeppelin/contracts@4.8.3':
-    resolution: {integrity: sha512-bQHV8R9Me8IaJoJ2vPG4rXcL7seB7YVuskr4f+f5RyOStSZetwzkWtoqDMl5erkBJy0lDRUnIR2WIkPiC0GJlg==}
+  '@openzeppelin/contracts@4.9.6':
+    resolution: {integrity: sha512-xSmezSupL+y9VkHZJGDoCBpmnB2ogM13ccaYDWqJTfS3dbuHkgjuwDFUmaFauBCboQMGB/S5UqUl2y54X99BmA==}
 
   '@openzeppelin/contracts@5.6.1':
     resolution: {integrity: sha512-Ly6SlsVJ3mj+b18W3R8gNufB7dTICT105fJhodGAGgyC2oqnBAhqSiNDJ8V8DLY05cCz81GLI0CU5vNYA1EC/w==}
@@ -9319,15 +9357,15 @@ snapshots:
   '@arbitrum/nitro-contracts@1.1.1':
     dependencies:
       '@offchainlabs/upgrade-executor': 1.1.0-beta.0
-      '@openzeppelin/contracts': 4.5.0
-      '@openzeppelin/contracts-upgradeable': 4.5.2
+      '@openzeppelin/contracts': 4.9.6
+      '@openzeppelin/contracts-upgradeable': 4.9.6
       patch-package: 6.5.1
 
   '@arbitrum/nitro-contracts@3.2.0':
     dependencies:
       '@offchainlabs/upgrade-executor': 1.1.0-beta.0
-      '@openzeppelin/contracts': 4.7.3
-      '@openzeppelin/contracts-upgradeable': 4.7.3
+      '@openzeppelin/contracts': 4.9.6
+      '@openzeppelin/contracts-upgradeable': 4.9.6
       patch-package: 6.5.1
       solady: 0.0.182
 
@@ -9347,8 +9385,8 @@ snapshots:
       '@arbitrum/nitro-contracts': 1.1.1
       '@offchainlabs/stablecoin-evm': 1.0.0-orbit-alpha.2
       '@offchainlabs/upgrade-executor': 1.1.0-beta.0
-      '@openzeppelin/contracts': 4.8.3
-      '@openzeppelin/contracts-upgradeable': 4.8.3
+      '@openzeppelin/contracts': 4.9.6
+      '@openzeppelin/contracts-upgradeable': 4.9.6
     optionalDependencies:
       '@openzeppelin/upgrades-core': 1.48.0
     transitivePeerDependencies:
@@ -12658,8 +12696,8 @@ snapshots:
 
   '@offchainlabs/upgrade-executor@1.1.0-beta.0':
     dependencies:
-      '@openzeppelin/contracts': 4.7.3
-      '@openzeppelin/contracts-upgradeable': 4.7.3
+      '@openzeppelin/contracts': 4.9.6
+      '@openzeppelin/contracts-upgradeable': 4.9.6
 
   '@okx-dex/okx-dex-sdk@1.0.19(bufferutil@4.2.0)(utf-8-validate@6.1.0)(zod@4.6.7)':
     dependencies:
@@ -12762,17 +12800,9 @@ snapshots:
 
   '@opentelemetry/api@1.9.0': {}
 
-  '@openzeppelin/contracts-upgradeable@4.5.2': {}
+  '@openzeppelin/contracts-upgradeable@4.9.6': {}
 
-  '@openzeppelin/contracts-upgradeable@4.7.3': {}
-
-  '@openzeppelin/contracts-upgradeable@4.8.3': {}
-
-  '@openzeppelin/contracts@4.5.0': {}
-
-  '@openzeppelin/contracts@4.7.3': {}
-
-  '@openzeppelin/contracts@4.8.3': {}
+  '@openzeppelin/contracts@4.9.6': {}
 
   '@openzeppelin/contracts@5.6.1': {}
 

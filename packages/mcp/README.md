@@ -1,6 +1,6 @@
 # @agenti/mcp
 
-An MCP server that gives Claude, or any MCP client, a crypto wallet. 118 tools
+An MCP server that gives Claude, or any MCP client, a crypto wallet. 124 tools
 covering payments, balances, market data, Solana trading, and pump.fun.
 
 ## Install
@@ -74,8 +74,17 @@ Tool arguments and results land in the model's context and in client logs, so ke
 **BNB Chain**: `bnb_get_balance`, `bnb_transfer`, `bnb_get_token_price`,
 `bnb_get_transactions`, `bnb_swap`.
 
-**Gift cards and top-ups**: `bitrefill_search`, `bitrefill_get_featured`,
-`bitrefill_create_invoice`, `bitrefill_check_order`, `bitrefill_get_categories`.
+**Every chain**: `get_all_balances` (25 EVM mainnets and Solana), `resolve_name`
+(ENS and SNS), `send` (native coins, USDC, USDT and other tokens).
+
+**Budget**: `budget_status`, `spending_report`, `request_payment_approval`,
+`get_payment_approval`. See [Budget and approvals](#budget-and-approvals).
+
+**Whom to pay**: `check_agent`, `search_agent_registry`, `resolve_did`,
+`verify_payment`.
+
+**Plugins** (off by default): Stripe, Bitrefill, Uniswap, LI.FI bridge, PayPal and
+Lightning. See [Plugins](#plugins).
 
 **Paid MCP tools on other servers**: `list_mcp_tools` shows a remote server's
 tools with their x402 prices; `call_mcp_tool` calls one and pays for it when it
@@ -122,10 +131,45 @@ Tools in this server can move real funds. Give it a wallet holding only what you
 are willing to let an agent spend, and keep approval prompts on in your client
 for anything that transfers, swaps, or deploys.
 
+### Budget and approvals
+
+A budget counts US dollars across payments. Set it in the server environment:
+
+| Variable | What it does |
+|---|---|
+| `AGENTI_BUDGET` | Limits as JSON: `dailyLimitUsd`, `sessionLimitUsd`, `perPaymentMaxUsd`, `approvalThresholdUsd`, `allowedRecipients`, `allowedMerchants`, `allowedNetworks`, per-recipient and per-host caps, and `allowUnbudgetedTools` |
+| `AGENTI_DATA_DIR` | Directory for the spend, approval and activity files. Required with a budget, so a restart does not reset the daily limit |
+| `AGENTI_APPROVER_TOKEN` | Your secret for the approval page, at least 16 characters. The page runs on `http://127.0.0.1:3403` (`AGENTI_APPROVAL_PORT`) |
+| `AGENTI_SCREEN_OFAC=1` | Refuse addresses on the OFAC sanctions list, and refuse to pay when the list cannot be loaded |
+
+```bash
+AGENTI_BUDGET='{"dailyLimitUsd":"20","perPaymentMaxUsd":"5","approvalThresholdUsd":"2"}'
+```
+
+`pay` and `send` reserve the exact price before anything is signed. `send` can only
+measure USDC and USDT, so it refuses other tokens while a budget is set. A transfer
+that fails after it started stays counted, because it may still have gone through.
+
+Every other built-in tool that moves funds is refused while a budget is set, because its cost
+in dollars is unknown. To allow one, add it to `allowUnbudgetedTools` and limit it with
+the policy below. The model has no tool to approve its own requests.
+
+### Plugins
+
+`AGENTI_PLUGINS=stripe,lightning` loads plugins by name. Bitrefill also loads when
+`BITREFILL_API_KEY` is set. Each plugin's README lists the variables it needs. Plugin
+tools that move money are refused until you name them:
+
+```bash
+AGENTI_PLUGIN_FUND_TOOLS=lightning_pay_invoice
+```
+
+Plugin payments have their own limits and do not count against `AGENTI_BUDGET`.
+
 ### Pre-trade policy
 
 Set limits in the server environment and every tool that moves funds or signs
-(`pay`, `call_mcp_tool`, `sign_message`, `bnb_transfer`, `bnb_swap`,
+(`pay`, `send`, `call_mcp_tool`, `sign_message`, `bnb_transfer`, `bnb_swap`,
 `solana_swap`, `solana_transfer`, `solana_deploy_token`, `solana_stake`,
 `pump_buy`, `pump_sell`, `gmgn_copy_trade`, `jupiter_swap`) is checked against
 them before anything is signed. The model cannot change the policy: it is read

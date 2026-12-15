@@ -39,7 +39,8 @@ export function createPaymentSigner(wallet: EVMWallet, options: PaymentSignerOpt
   return async (requirements) => {
     const chain = getChain(requirements.network)
     if (!chain || !networks.includes(chain.caip2)) throw new Error(`This agent does not pay on ${requirements.network}`)
-    if (!isAddressEqual(getAddress(requirements.asset), chain.usdc)) throw new Error(`Only USDC is paid, not ${requirements.asset}`)
+    const { usdc } = chain
+    if (!usdc || !isAddressEqual(getAddress(requirements.asset), usdc)) throw new Error(`Only USDC is paid, not ${requirements.asset}`)
     if (!/^[1-9]\d*$/.test(requirements.amount)) throw new Error(`Invalid price "${requirements.amount}"`)
     const value = BigInt(requirements.amount)
     if (value > max) throw new Error(`The task costs ${value}, more than the limit of ${max}; nothing was signed`)
@@ -53,7 +54,7 @@ export function createPaymentSigner(wallet: EVMWallet, options: PaymentSignerOpt
       nonce: toHex(crypto.getRandomValues(new Uint8Array(32))),
     }
     const signature = await account.signTypedData({
-      domain: { name: extra?.name ?? 'USD Coin', version: extra?.version ?? '2', chainId: chain.viemChain.id, verifyingContract: chain.usdc },
+      domain: { name: extra?.name ?? 'USD Coin', version: extra?.version ?? '2', chainId: chain.viemChain.id, verifyingContract: usdc },
       types: TRANSFER_WITH_AUTHORIZATION,
       primaryType: 'TransferWithAuthorization',
       message: authorization,
