@@ -37,19 +37,28 @@
     "build": "tsup src/index.ts --format esm,cjs --dts",
     "clean": "rm -rf dist *.tsbuildinfo",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts"
   },
   "devDependencies": {
     "tsup": "^9.0.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "@x402/express": "~2.34.0",
+    "express": "^5.3.0",
+    "@types/express": "^5.0.0"
   },
   "dependencies": {
+    "@0xsplits/splits-sdk": "^6.7.0",
+    "@agenti/a2a": "workspace:*",
     "@agenti/core": "workspace:*",
     "@agenti/sdk": "workspace:*",
+    "@solana/kit": "^8.0.0",
+    "@solana/spl-token": "^0.4.15",
+    "@solana/web3.js": "^1.99.0",
     "@x402/core": "~2.34.0",
     "@x402/evm": "~2.34.0",
+    "@x402/fetch": "~2.34.0",
     "@x402/svm": "~2.34.0",
-    "@0xsplits/splits-sdk": "^6.7.0",
     "viem": "^2.58.10"
   }
 }
