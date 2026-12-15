@@ -86,7 +86,7 @@ export async function runSend(
   } catch (err) {
     if (!(err instanceof TransferUnconfirmedError)) throw err
     log(err.message)
-    session.terminal.out(err.hash)
+    if (err.hash) session.terminal.out(err.hash)
     return 2
   }
 }

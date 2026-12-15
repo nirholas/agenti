@@ -47,13 +47,16 @@ program
     }
   })
 
-/** Runs a command with the real terminal and turns a failure into one line and exit code 1. */
+/**
+ * Runs a command with the real terminal and turns a failure into one line and exit code 1, or 2 when
+ * money may have moved. Matched by name, because the SDK is not loaded for every command.
+ */
 async function run(command: (session: Session) => Promise<number | void> | void): Promise<void> {
   try {
     process.exitCode = (await command({ terminal, env: process.env, keystore: new Keystore() })) ?? 0
   } catch (err) {
     console.error('Error:', (err as Error).message)
-    process.exitCode = 1
+    process.exitCode = (err as Error).name === 'TransferUnconfirmedError' ? 2 : 1
   }
 }
 

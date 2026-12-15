@@ -34,8 +34,8 @@ a `.sol` name. Your wallet pays the network fee, so it needs some of the chain's
 | `--dry-run` | Check everything and show the transfer without sending it. |
 | `-y, --yes` | Send without asking. Required when there is no terminal. |
 
-Exit codes: `0` sent, `1` not sent, `2` sent but not confirmed in time. After a `2`, look up the printed
-hash before you try again, or you may pay twice.
+Exit codes: `0` sent, `1` not sent, `2` may have been sent but not confirmed. After a `2`, look up the
+printed hash, or your balance if there is none, before you try again. Otherwise you may pay twice.
 
 ## Pay for an API
 
