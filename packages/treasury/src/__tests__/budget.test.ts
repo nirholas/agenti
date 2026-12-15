@@ -44,6 +44,66 @@ describe('BudgetEngine', () => {
     expect(() => b.release(second.id)).toThrow(/already spent/)
   })
 
+  it('keeps a lifetime limit across sessions, and refuses to keep one in memory', () => {
+    const ledgerFile = tempFile()
+    const first = engine({ totalLimitUsd: '1' }, { ledgerFile })
+    first.commit(first.reserve(spend('0.90')).id)
+    expect(engine({ totalLimitUsd: '1' }, { ledgerFile }).check(spend('0.20')).reason).toMatch(/total spend/)
+    expect(() => engine({ totalLimitUsd: '1' })).toThrow(/needs a ledgerFile/)
+    const root = engine({}, { roles: { intern: { totalLimitUsd: '1' } } })
+    expect(() => root.delegate('root', 'a', { policy: { totalLimitUsd: '1' } })).toThrow(/needs a ledgerFile/)
+    expect(() => root.delegate('root', 'b', { role: 'intern' })).toThrow(/needs a ledgerFile/)
+  })
+
+  it('spends only inside its time window', () => {
+    let now = Date.parse('2027-01-10T00:00:00Z')
+    const b = engine({ validFrom: '2027-01-10', validUntil: '2027-01-11T02:00:00+02:00' }, { now: () => now })
+    expect(b.check(spend('1')).allowed).toBe(true)
+    now -= 1
+    expect(b.check(spend('1')).reason).toMatch(/starts at/)
+    now = Date.parse('2027-01-11T00:00:00Z')
+    expect(b.check(spend('1')).allowed).toBe(true)
+    expect(b.check(spend('1', { validForSeconds: 1 })).reason).toMatch(/could settle this payment after/)
+    now += 1
+    expect(b.check(spend('1')).reason).toMatch(/ended at/)
+  })
+
+  it('limits how long a payee may hold a signed payment', () => {
+    const b = engine({ maxAuthorizationSeconds: 300 })
+    expect(b.check(spend('1', { validForSeconds: 300 })).allowed).toBe(true)
+    expect(b.check(spend('1', { validForSeconds: 301 })).reason).toMatch(/hold this payment/)
+    expect(b.check(spend('1', { validForSeconds: NaN })).allowed).toBe(false)
+  })
+
+  it('uses the owner\'s categories, not the agent\'s label', () => {
+    const b = engine({ allowedCategories: ['data'], categories: { data: [ALICE, 'api.example.com'], gifts: [BOB] } })
+    expect(b.check(spend('1')).allowed).toBe(true)
+    expect(b.check(spend('1', { recipient: BOB, merchant: 'https://api.example.com/x' })).allowed).toBe(true)
+    expect(b.check(spend('1', { recipient: BOB, category: 'data' })).allowed).toBe(false)
+  })
+
+  it('requires terms in the description and names who may stand in', () => {
+    const terms = engine({ requiredTerms: ['invoice'] })
+    expect(terms.check(spend('1', { description: 'Invoice 7' })).allowed).toBe(true)
+    expect(terms.check(spend('1')).reason).toMatch(/does not mention/)
+    const stand = engine({ allowedRecipients: [ALICE], substituteRecipients: { [ALICE.toLowerCase()]: [BOB] } })
+    expect(stand.check(spend('1', { recipient: BOB })).allowed).toBe(true)
+    expect(stand.check(spend('1', { recipient: '0x03' })).allowed).toBe(false)
+  })
+
+  it('rejects limits that cannot be enforced as written', () => {
+    const bad: Array<[BudgetPolicy, RegExp]> = [
+      [{ validUntil: '2027-01-31T09:00:00' }, /zone/],
+      [{ validUntil: 'soon' }, /Invalid time/],
+      [{ validFrom: '2027-02-01', validUntil: '2027-01-01' }, /before validUntil/],
+      [{ maxAuthorizationSeconds: 0 }, /above zero/],
+      [{ requiredTerms: [' '] }, /empty term/],
+      [{ allowedCategories: ['data'] }, /has no payees/],
+      [{ substituteRecipients: { [ALICE]: [BOB] } }, /not in allowedRecipients/],
+    ]
+    for (const [policy, message] of bad) expect(() => engine(policy)).toThrow(message)
+  })
+
   it('separates the session limit from the rolling day', () => {
     let now = 1_000_000_000_000
     const file = tempFile()

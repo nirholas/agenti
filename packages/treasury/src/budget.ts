@@ -20,6 +20,8 @@ export interface BudgetPolicy {
   sessionLimitUsd?: Usd
   /** Most this agent and its children may spend in any rolling 24 hours. */
   dailyLimitUsd?: Usd
+  /** Most this agent and its children may ever spend. It never renews, so give the engine a `ledgerFile` or a `store`. */
+  totalLimitUsd?: Usd
   /** Payments at or above this need a single-use human approval. */
   approvalThresholdUsd?: Usd
   /** When set, only these payment addresses may be paid. An empty list blocks everyone. */
@@ -37,6 +39,20 @@ export interface BudgetPolicy {
   perMerchantDailyUsd?: Record<string, Usd>
   /** Rolling 24-hour caps per rail. */
   perRailDailyUsd?: Partial<Record<Rail, Usd>>
+  /** No payment before this moment: an ISO 8601 date or time with a zone, such as "2027-01-31T09:00:00Z". */
+  validFrom?: string
+  /** No payment after this moment. A signature the payee could still settle later than this is refused too. */
+  validUntil?: string
+  /** Longest a payee may hold a signed payment before settling it, in seconds. */
+  maxAuthorizationSeconds?: number
+  /** Every one of these must appear in the merchant's description of the payment. The merchant writes that text, so treat this as a filter, not as proof. */
+  requiredTerms?: string[]
+  /** When set, only payees you listed under one of these `categories` may be paid. */
+  allowedCategories?: string[]
+  /** Payment addresses and hosts per category, for example { data: ["api.example.com"] }. The agent's own label is never used. */
+  categories?: Record<string, string[]>
+  /** Addresses that may stand in for an address in `allowedRecipients`, for example a mirror of the same service. */
+  substituteRecipients?: Record<string, string[]>
 }
 
 export interface SpendIntent {
@@ -50,6 +66,10 @@ export interface SpendIntent {
   merchant?: string
   resource?: string
   category?: string
+  /** What the merchant says the payment is for. */
+  description?: string
+  /** How long the payee can wait before settling the signed payment. Omit when the money moves at once. */
+  validForSeconds?: number
   /** Id of an approval granted for exactly this spend. */
   approvalId?: string
 }
@@ -136,6 +156,7 @@ export class BudgetEngine {
   private readonly store: StateStore<BudgetState>
   private readonly approvals: ApprovalConsumer | undefined
   private readonly now: () => number
+  private readonly durable: boolean
 
   constructor(options: BudgetEngineOptions) {
     this.rootAgent = options.rootAgent
@@ -143,6 +164,8 @@ export class BudgetEngine {
     this.roles = options.roles ?? {}
     for (const [name, policy] of Object.entries(this.roles)) validatePolicy(policy, `role ${name}`)
     validatePolicy(options.policy, options.rootAgent)
+    this.durable = options.ledgerFile !== undefined || options.store !== undefined
+    this.requireLedger(options.policy, options.rootAgent)
     this.approvals = options.approvals
     this.now = options.now ?? Date.now
     this.store =
@@ -164,10 +187,12 @@ export class BudgetEngine {
     if (config.role !== undefined) {
       const role = Object.hasOwn(this.roles, config.role) ? this.roles[config.role] : undefined
       if (!role) throw new Error(`Unknown role "${config.role}"`)
+      this.requireLedger(role, child)
       policies.push(structuredClone(role))
     }
     if (config.policy) {
       validatePolicy(config.policy, child)
+      this.requireLedger(config.policy, child)
       policies.push(structuredClone(config.policy))
     }
     if (policies.length === 0) throw new Error(`Give agent "${child}" a role or a policy`)
@@ -270,6 +295,13 @@ export class BudgetEngine {
     return [...this.agents].map(([agent, node]) => ({ agent, parent: node.parent, policies: structuredClone(node.policies) }))
   }
 
+  /** In memory, a restart would hand the agent its whole lifetime budget again. */
+  private requireLedger(policy: BudgetPolicy, owner: string): void {
+    if (policy.totalLimitUsd !== undefined && !this.durable) {
+      throw new Error(`${owner}: totalLimitUsd needs a ledgerFile or a store, so that a restart does not reset it`)
+    }
+  }
+
   private pathOf(agent: string): string[] | undefined {
     const path: string[] = []
     let current: string | null = agent
@@ -303,7 +335,12 @@ export class BudgetEngine {
     if (!recipient) return deny('the payment has no recipient')
     const merchant = intent.merchant === undefined ? undefined : merchantHost(intent.merchant)
     const rail = railOf(intent.network)
-    const since = this.now() - DAY_MS
+    const now = this.now()
+    const since = now - DAY_MS
+    const { validForSeconds } = intent
+    if (validForSeconds !== undefined && !(Number.isFinite(validForSeconds) && validForSeconds >= 0)) {
+      return deny('the payment does not say how long its signature stays valid')
+    }
     let requiresApproval = false
 
     for (const agent of path) {
@@ -320,7 +357,7 @@ export class BudgetEngine {
 
       for (const p of this.agents.get(agent)!.policies) {
         if (p.blockedRecipients?.some((r) => normalizeAddress(r) === recipient)) return deny(`recipient ${recipient} is blocked`, agent)
-        if (p.allowedRecipients && !p.allowedRecipients.some((r) => normalizeAddress(r) === recipient)) {
+        if (p.allowedRecipients && !mayReceive(p, recipient)) {
           return deny(`recipient ${recipient} is not on the allowlist`, agent)
         }
         if (merchant !== undefined && p.blockedMerchants?.some((m) => merchantHost(m) === merchant)) return deny(`merchant ${merchant} is blocked`, agent)
@@ -329,6 +366,21 @@ export class BudgetEngine {
         }
         if (p.allowedNetworks && !p.allowedNetworks.includes(intent.network)) return deny(`network ${intent.network} is not allowed`, agent)
         if (p.allowedRails && !p.allowedRails.includes(rail)) return deny(`rail ${rail} is not allowed`, agent)
+        if (p.validFrom !== undefined && now < toTime(p.validFrom)) return deny(`spending starts at ${p.validFrom}`, agent)
+        if (p.validUntil !== undefined) {
+          if (now > toTime(p.validUntil)) return deny(`spending ended at ${p.validUntil}`, agent)
+          if (now + (validForSeconds ?? 0) * 1000 > toTime(p.validUntil)) {
+            return deny(`the payee could settle this payment after spending ends at ${p.validUntil}`, agent)
+          }
+        }
+        if (p.maxAuthorizationSeconds !== undefined && (validForSeconds ?? 0) > p.maxAuthorizationSeconds) {
+          return deny(`the payee could hold this payment for ${validForSeconds} seconds, over the ${p.maxAuthorizationSeconds} second limit`, agent)
+        }
+        if (p.allowedCategories && !inCategory(p, recipient, merchant)) {
+          return deny(`neither ${recipient} nor ${merchant ?? 'its host'} is in an allowed category`, agent)
+        }
+        const missing = p.requiredTerms?.find((term) => !intent.description?.toLowerCase().includes(term.toLowerCase()))
+        if (missing !== undefined) return deny(`the payment description does not mention "${missing}"`, agent)
         if (p.perPaymentMaxUsd !== undefined && amount > toMicros(p.perPaymentMaxUsd)) {
           return deny(`$${formatMicros(amount)} is over the $${formatMicros(toMicros(p.perPaymentMaxUsd))} limit for one payment`, agent)
         }
@@ -338,6 +390,7 @@ export class BudgetEngine {
         const reason =
           over(p.sessionLimitUsd, entries.filter((e) => e.session === this.sessionId), 'session spend') ??
           over(p.dailyLimitUsd, recent, '24-hour spend') ??
+          over(p.totalLimitUsd, entries, 'total spend') ??
           over(recipientCap, recent.filter((e) => e.recipient === recipient), `24-hour spend with ${recipient}`) ??
           over(merchantCap, recent.filter((e) => e.merchant === merchant), `24-hour spend with ${merchant}`) ??
           over(p.perRailDailyUsd?.[rail], recent.filter((e) => railOf(e.network) === rail), `24-hour ${rail} spend`)
@@ -366,6 +419,24 @@ function lookup(caps: Record<string, Usd> | undefined, key: string, normalize: (
   return Object.entries(caps ?? {}).find(([k]) => normalize(k) === key)?.[1]
 }
 
+function mayReceive(p: BudgetPolicy, recipient: string): boolean {
+  const same = (address: string): boolean => normalizeAddress(address) === recipient
+  return p.allowedRecipients!.some(same) || Object.values(p.substituteRecipients ?? {}).some((standIns) => standIns.some(same))
+}
+
+function inCategory(p: BudgetPolicy, recipient: string, merchant: string | undefined): boolean {
+  return p.allowedCategories!.some((name) =>
+    p.categories![name]!.some((member) => normalizeAddress(member) === recipient || (merchant !== undefined && merchantHost(member) === merchant)),
+  )
+}
+
+/** Milliseconds since the epoch. A time without a zone is refused, because it would mean something else on another machine. */
+function toTime(value: string): number {
+  const time = /^\d{4}-\d{2}-\d{2}(T.+(Z|[+-]\d{2}:\d{2}))?$/.test(value) ? Date.parse(value) : NaN
+  if (Number.isNaN(time)) throw new Error(`Invalid time "${value}": use a UTC date such as 2027-01-31, or a time with a zone such as 2027-01-31T09:00:00Z`)
+  return time
+}
+
 export function railOf(network: string): Rail {
   return network.toLowerCase().startsWith('solana') ? 'solana' : 'evm'
 }
@@ -378,6 +449,7 @@ export function merchantHost(merchant: string): string {
 const POLICY_KEYS = new Set([
   'perPaymentMaxUsd', 'sessionLimitUsd', 'dailyLimitUsd', 'approvalThresholdUsd', 'allowedRecipients', 'blockedRecipients',
   'allowedMerchants', 'blockedMerchants', 'allowedNetworks', 'allowedRails', 'perRecipientDailyUsd', 'perMerchantDailyUsd', 'perRailDailyUsd',
+  'totalLimitUsd', 'validFrom', 'validUntil', 'maxAuthorizationSeconds', 'requiredTerms', 'allowedCategories', 'categories', 'substituteRecipients',
 ])
 
 /** Reject a policy that cannot be enforced as written, including misspelled keys. */
@@ -385,7 +457,7 @@ export function validatePolicy(policy: BudgetPolicy, owner = 'policy'): void {
   for (const key of Object.keys(policy)) {
     if (!POLICY_KEYS.has(key)) throw new Error(`${owner}: unknown limit "${key}"`)
   }
-  for (const value of [policy.perPaymentMaxUsd, policy.sessionLimitUsd, policy.dailyLimitUsd, policy.approvalThresholdUsd]) {
+  for (const value of [policy.perPaymentMaxUsd, policy.sessionLimitUsd, policy.dailyLimitUsd, policy.totalLimitUsd, policy.approvalThresholdUsd]) {
     if (value !== undefined) toMicros(value)
   }
   for (const caps of [policy.perRecipientDailyUsd, policy.perMerchantDailyUsd, policy.perRailDailyUsd]) {
@@ -393,5 +465,18 @@ export function validatePolicy(policy: BudgetPolicy, owner = 'policy'): void {
   }
   for (const rail of Object.keys(policy.perRailDailyUsd ?? {})) {
     if (rail !== 'evm' && rail !== 'solana') throw new Error(`${owner}: unknown rail "${rail}"`)
+  }
+  const from = policy.validFrom === undefined ? undefined : toTime(policy.validFrom)
+  const until = policy.validUntil === undefined ? undefined : toTime(policy.validUntil)
+  if (from !== undefined && until !== undefined && from >= until) throw new Error(`${owner}: validFrom must be before validUntil`)
+  const hold = policy.maxAuthorizationSeconds
+  if (hold !== undefined && !(Number.isInteger(hold) && hold > 0)) throw new Error(`${owner}: maxAuthorizationSeconds must be a whole number above zero`)
+  if (policy.requiredTerms?.some((term) => typeof term !== 'string' || !term.trim())) throw new Error(`${owner}: requiredTerms cannot contain an empty term`)
+  for (const name of policy.allowedCategories ?? []) {
+    if (!Object.hasOwn(policy.categories ?? {}, name)) throw new Error(`${owner}: category "${name}" has no payees. List them under categories`)
+  }
+  const allowed = new Set((policy.allowedRecipients ?? []).map(normalizeAddress))
+  for (const original of Object.keys(policy.substituteRecipients ?? {})) {
+    if (!allowed.has(normalizeAddress(original))) throw new Error(`${owner}: ${original} has substitutes but is not in allowedRecipients`)
   }
 }

@@ -9,7 +9,7 @@ import { BudgetEngine, BudgetExceededError, merchantHost, type Reservation, type
 import { ApprovalError } from './approvals.js'
 import { stablecoinToMicros } from './money.js'
 
-type AnyRequirements = PaymentRequirements & { maxAmountRequired?: string }
+type AnyRequirements = PaymentRequirements & { maxAmountRequired?: string; description?: string }
 
 export interface PaidDetails {
   agent: string
@@ -102,6 +102,7 @@ export function createGuardedPay(config: GuardedPayConfig): (url: string, option
       let encoded: string
       let amountMicros: bigint
       const amount = requirements.maxAmountRequired ?? requirements.amount
+      const description = requirements.description ?? required.resource?.description
       try {
         if (network.startsWith('solana:') && typeof requirements.extra?.['feePayer'] !== 'string') {
           throw new Error('this Solana option asks the payer to submit the transfer itself, which guarded pay does not do')
@@ -116,6 +117,8 @@ export function createGuardedPay(config: GuardedPayConfig): (url: string, option
           network,
           merchant: target,
           resource: target,
+          ...(description ? { description } : {}),
+          validForSeconds: settleWindow(requirements, network),
           ...(category ? { category } : {}),
           ...(approvalId ? { approvalId } : {}),
         }
@@ -168,6 +171,16 @@ export function createGuardedPay(config: GuardedPayConfig): (url: string, option
     if (blocked) throw blocked
     throw new NoPayableOptionError(url, reasons)
   }
+}
+
+/**
+ * How long the payee can settle the signed payment. On EVM the signature says
+ * so itself. A Solana transaction carries no such time: it dies with its
+ * blockhash, which takes about 90 seconds, so never count on less than 120.
+ */
+function settleWindow(requirements: AnyRequirements, network: string): number {
+  const seconds = Number(requirements.maxTimeoutSeconds)
+  return network.startsWith('solana:') ? Math.max(seconds, 120) : seconds
 }
 
 async function readChallenge(http: x402HTTPClient, response: Response): Promise<PaymentRequired | undefined> {

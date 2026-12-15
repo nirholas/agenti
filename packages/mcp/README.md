@@ -137,7 +137,7 @@ A budget counts US dollars across payments. Set it in the server environment:
 
 | Variable | What it does |
 |---|---|
-| `AGENTI_BUDGET` | Limits as JSON: `dailyLimitUsd`, `sessionLimitUsd`, `perPaymentMaxUsd`, `approvalThresholdUsd`, `allowedRecipients`, `allowedMerchants`, `allowedNetworks`, per-recipient and per-host caps, and `allowUnbudgetedTools` |
+| `AGENTI_BUDGET` | Limits as JSON: `dailyLimitUsd`, `totalLimitUsd`, `sessionLimitUsd`, `perPaymentMaxUsd`, `validFrom`, `validUntil`, `maxAuthorizationSeconds`, `approvalThresholdUsd`, `allowedRecipients`, `allowedMerchants`, `allowedNetworks`, per-recipient and per-host caps, and `allowUnbudgetedTools` |
 | `AGENTI_DATA_DIR` | Directory for the spend, approval and activity files. Required with a budget, so a restart does not reset the daily limit |
 | `AGENTI_APPROVER_TOKEN` | Your secret for the approval page, at least 16 characters. The page runs on `http://127.0.0.1:3403` (`AGENTI_APPROVAL_PORT`) |
 | `AGENTI_SCREEN_OFAC=1` | Refuse addresses on the OFAC sanctions list, and refuse to pay when the list cannot be loaded |

@@ -45,9 +45,22 @@ try {
 - What a child spends also counts against every parent.
 - A signed payment counts as spent even when the server then fails, because the server could still settle it.
 - Daily limits cover a rolling 24 hours.
+- `totalLimitUsd` never renews. It needs a `ledgerFile` or `store`, because in memory a restart would reset it.
 - If the ledger file is damaged, spending stops. It never starts again from zero.
 - Only known dollar stablecoins can be paid, unless you pass `valueInMicros` to price other tokens.
 - These limits bind code that pays through this package. Someone who has the private key can go around them. For limits the chain enforces, keep the main balance in a Safe (below).
+
+### Limits on who, when and what
+
+| Limit | What it does |
+|---|---|
+| `validFrom`, `validUntil` | Spend only in this window. A payment the payee could still settle after the end is refused too |
+| `maxAuthorizationSeconds` | Refuse a payment the payee could hold for longer than this before settling it |
+| `allowedCategories`, `categories` | Pay only addresses and hosts you listed under a category. The agent's own label is ignored |
+| `requiredTerms` | Words the merchant's description must contain. The merchant writes that text, so this is a filter, not proof |
+| `substituteRecipients` | Addresses that may stand in for one in `allowedRecipients` |
+
+[`@agenti/conformance`](../conformance) attacks these limits in 14 ways on every test run.
 
 ## Human approvals
 
