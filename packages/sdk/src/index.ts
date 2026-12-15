@@ -242,3 +242,6 @@ export type {
   VPINResult,
   SpreadMetrics,
 } from './solana/orderbook.js'
+
+// Funding: how a token the wallet lacks gets there (DEX, bridge, on-ramp)
+export type { FundingProvider, FundingRequest, FundingQuote, FundingResult } from './funding.js'
