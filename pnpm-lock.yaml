@@ -154,12 +154,18 @@ importers:
 
   packages/a2a:
     dependencies:
+      '@agenti/core':
+        specifier: workspace:*
+        version: link:../core
       '@agenti/facilitator':
         specifier: workspace:*
         version: link:../facilitator
       hono:
         specifier: '>=4.12.25'
         version: 5.0.1
+      viem:
+        specifier: ^2.58.10
+        version: 2.58.13(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@6.1.0)(zod@4.6.7)
     devDependencies:
       tsup:
         specifier: ^9.0.0
@@ -201,18 +207,30 @@ importers:
       '@0xsplits/splits-sdk':
         specifier: ^6.7.0
         version: 6.7.0(viem@2.58.13(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@6.1.0)(zod@4.6.7))
+      '@agenti/a2a':
+        specifier: workspace:*
+        version: link:../a2a
       '@agenti/core':
         specifier: workspace:*
         version: link:../core
       '@agenti/sdk':
         specifier: workspace:*
         version: link:../sdk
+      '@solana/kit':
+        specifier: ^8.0.0
+        version: 8.6.0(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@6.1.0)
+      '@solana/web3.js':
+        specifier: ^1.98.4
+        version: 1.99.0(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@6.1.0)
       '@x402/core':
         specifier: ~2.34.0
         version: 2.34.0
       '@x402/evm':
         specifier: ~2.34.0
         version: 2.34.0(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@6.1.0)
+      '@x402/fetch':
+        specifier: ~2.34.0
+        version: 2.34.0
       '@x402/svm':
         specifier: ~2.34.0
         version: 2.34.0(@solana/kit@8.6.0(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@6.1.0))(@solana/sysvars@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
@@ -220,12 +238,23 @@ importers:
         specifier: ^2.58.10
         version: 2.58.13(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@6.1.0)(zod@4.6.7)
     devDependencies:
+      '@types/express':
+        specifier: ^5.0.0
+        version: 5.0.6
+      '@x402/express':
+        specifier: ~2.34.0
+        version: 2.34.0(bufferutil@4.2.0)(ethers@6.17.0(bufferutil@4.2.0)(utf-8-validate@6.1.0))(express@5.3.0)(typescript@5.9.3)(utf-8-validate@6.1.0)
+      express:
+        specifier: ^5.3.0
+        version: 5.3.0
       tsup:
         specifier: ^9.0.0
         version: 9.0.0(postcss@8.5.35)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1)
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
+
+  packages/contracts: {}
 
   packages/core:
     dependencies:
@@ -434,9 +463,12 @@ importers:
 
   packages/plugin-bitrefill:
     dependencies:
-      '@agenti/sdk':
+      '@agenti/plugins-registry':
         specifier: workspace:*
-        version: link:../sdk
+        version: link:../plugins-registry
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       tsup:
         specifier: ^9.0.0
@@ -447,15 +479,27 @@ importers:
 
   packages/plugin-bridge:
     dependencies:
+      '@agenti/core':
+        specifier: workspace:*
+        version: link:../core
+      '@agenti/plugins-registry':
+        specifier: workspace:*
+        version: link:../plugins-registry
       '@agenti/sdk':
         specifier: workspace:*
         version: link:../sdk
       '@solana/web3.js':
         specifier: ^1.98.4
         version: 1.99.0(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@6.1.0)
+      bs58:
+        specifier: ^5.0.0
+        version: 5.0.0
       viem:
         specifier: ^2.58.10
         version: 2.58.13(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@6.1.0)(zod@4.6.7)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       tsup:
         specifier: ^9.0.0
@@ -466,9 +510,18 @@ importers:
 
   packages/plugin-lightning:
     dependencies:
+      '@agenti/plugins-registry':
+        specifier: workspace:*
+        version: link:../plugins-registry
+      '@getalby/lightning-tools':
+        specifier: ^9.0.2
+        version: 9.0.2
       '@getalby/sdk':
         specifier: ^9.0.0
         version: 9.0.0(typescript@5.9.3)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       tsup:
         specifier: ^9.0.0
@@ -478,6 +531,13 @@ importers:
         version: 5.9.3
 
   packages/plugin-paypal:
+    dependencies:
+      '@agenti/plugins-registry':
+        specifier: workspace:*
+        version: link:../plugins-registry
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       tsup:
         specifier: ^9.0.0
@@ -488,9 +548,15 @@ importers:
 
   packages/plugin-stripe:
     dependencies:
+      '@agenti/plugins-registry':
+        specifier: workspace:*
+        version: link:../plugins-registry
       stripe:
         specifier: ^23.3.0
         version: 23.3.0(@types/node@26.6.12)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       tsup:
         specifier: ^9.0.0
@@ -501,12 +567,34 @@ importers:
 
   packages/plugin-uniswap:
     dependencies:
+      '@agenti/core':
+        specifier: workspace:*
+        version: link:../core
+      '@agenti/plugins-registry':
+        specifier: workspace:*
+        version: link:../plugins-registry
       '@agenti/sdk':
         specifier: workspace:*
         version: link:../sdk
       viem:
         specifier: ^2.58.10
         version: 2.58.13(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@6.1.0)(zod@4.6.7)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(postcss@8.5.35)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
+  packages/plugins-registry:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       tsup:
         specifier: ^9.0.0
@@ -593,6 +681,9 @@ importers:
 
   packages/server:
     dependencies:
+      '@agenti/core':
+        specifier: workspace:*
+        version: link:../core
       '@agenti/sdk':
         specifier: workspace:*
         version: link:../sdk
@@ -605,7 +696,13 @@ importers:
       ws:
         specifier: ^8.23.0
         version: 8.23.2(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
+      '@types/ws':
+        specifier: ^8.18.1
+        version: 8.18.2
       tsup:
         specifier: ^9.0.0
         version: 9.0.0(postcss@8.5.35)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1)
@@ -655,6 +752,18 @@ importers:
       '@safe-global/protocol-kit':
         specifier: ^8.0.13
         version: 8.0.13(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@6.1.0)(zod@4.6.7)
+      '@x402/core':
+        specifier: ~2.34.0
+        version: 2.34.0
+      '@x402/evm':
+        specifier: ~2.34.0
+        version: 2.34.0(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@6.1.0)
+      '@x402/svm':
+        specifier: ~2.34.0
+        version: 2.34.0(@solana/kit@8.6.0(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@6.1.0))(@solana/sysvars@8.6.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)
+      hono:
+        specifier: '>=4.12.25'
+        version: 5.0.1
       standardwebhooks:
         specifier: ^1.4.2
         version: 1.4.2
@@ -4669,6 +4778,9 @@ packages:
 
   '@x402/extensions@2.34.0':
     resolution: {integrity: sha512-pNRYp9BYZtYblXpFKPRdk3K4zV3joNT/4wI2XVSvJsa+eVv9TXtMw7+WwK6Pk1IeqYx10QqxHn41B3xfu72Czg==}
+
+  '@x402/fetch@2.34.0':
+    resolution: {integrity: sha512-K1aChKjKssj8Zhv3LqH7sER2BiYScHecd3qrSROEO5bXBWPO1566vGc585n6Q+G/nvXhuqI2GgVkAuA3onhUkQ==}
 
   '@x402/mcp@2.34.0':
     resolution: {integrity: sha512-nzZzs6krSeYe1qagcBUpPWtewPiS4mI43GY4u4mhBm6TH2RF6VqFCEsZ9OfcVN7mOKanU0W9LquqYIb59uyHMA==}
@@ -15044,6 +15156,10 @@ snapshots:
       - mppx
       - typescript
       - utf-8-validate
+
+  '@x402/fetch@2.34.0':
+    dependencies:
+      '@x402/core': 2.34.0
 
   '@x402/mcp@2.34.0(@cfworker/json-schema@4.1.8)':
     dependencies:
