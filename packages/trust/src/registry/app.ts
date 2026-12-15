@@ -12,7 +12,7 @@ export interface RegistryAppOptions {
   bazaar?: () => readonly RegistryEntry[]
 }
 
-function queryOptions(query: Record<string, string>): SearchOptions {
+function queryOptions(query: Record<string, string | undefined>): SearchOptions {
   const options: SearchOptions = {}
   if (query['q']) options.q = query['q'].slice(0, 200)
   if (query['capability']) options.capability = query['capability']
