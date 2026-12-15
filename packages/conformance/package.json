@@ -1,0 +1,56 @@
+{
+  "name": "@agenti/conformance",
+  "version": "0.1.0",
+  "type": "module",
+  "author": "nirholas",
+  "license": "Apache-2.0 AND MIT",
+  "description": "Attacks the spending limits of an x402 wallet in 14 ways and reports which ones hold",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nirholas/agenti",
+    "directory": "packages/conformance"
+  },
+  "homepage": "https://agenti.cash",
+  "bugs": {
+    "url": "https://github.com/nirholas/agenti/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "bin": {
+    "agenti-conformance": "./dist/bin.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE-x402-budget-conformance"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts src/bin.ts --format esm --dts",
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "scorecard": "tsx src/bin.ts"
+  },
+  "dependencies": {
+    "@agenti/core": "workspace:*",
+    "@agenti/treasury": "workspace:*",
+    "@x402/core": "~2.34.0",
+    "@x402/evm": "~2.34.0",
+    "viem": "^2.58.10"
+  },
+  "devDependencies": {
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
