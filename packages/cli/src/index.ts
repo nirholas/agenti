@@ -2,12 +2,19 @@
 import { Command } from 'commander'
 import { runGenerate } from './commands/generate.js'
 import { runRegister } from './commands/register.js'
+import type { BalanceCommandOptions } from './commands/balance.js'
+import type { PayCommandOptions } from './commands/pay.js'
+import type { SendCommandOptions } from './commands/send.js'
+import { runWalletAdd, runWalletList } from './commands/wallet.js'
+import { Keystore } from './wallet/keystore.js'
+import { terminal } from './wallet/prompt.js'
+import type { Session } from './wallet/session.js'
 
 const program = new Command()
 
 program
   .name('agenti')
-  .description('Generate MCP servers from smart contract ABIs and register x402-gated APIs')
+  .description('Agent wallets and payments, MCP servers from smart contract ABIs, and x402 API registration')
   .version('0.1.0')
 
 program
@@ -40,4 +47,67 @@ program
     }
   })
 
-program.parse()
+/** Runs a command with the real terminal and turns a failure into one line and exit code 1. */
+async function run(command: (session: Session) => Promise<number | void> | void): Promise<void> {
+  try {
+    process.exitCode = (await command({ terminal, env: process.env, keystore: new Keystore() })) ?? 0
+  } catch (err) {
+    console.error('Error:', (err as Error).message)
+    process.exitCode = 1
+  }
+}
+
+// The payment commands load the SDK only when they run, so `--help` and `wallet list` stay fast.
+const collect = (value: string, all: string[]): string[] => [...all, value]
+
+const wallet = program.command('wallet').description('Create, import and list agent wallets')
+
+wallet
+  .command('add <name>')
+  .description('Create a wallet, or store keys you already have with --import')
+  .option('--import', 'Read existing keys from a hidden prompt or AGENTI_EVM_PRIVATE_KEY / AGENTI_SOLANA_PRIVATE_KEY')
+  .action((name: string, opts: { import?: boolean }) => run((session) => runWalletAdd(session, name, opts)))
+
+wallet
+  .command('list')
+  .description('Show stored wallets and their addresses')
+  .action(() => run(runWalletList))
+
+program
+  .command('send <words...>')
+  .usage('<amount> <token> to <address or name> [options]')
+  .description('Send tokens, for example: agenti send 5 USDC to agent.eth --from my-agent')
+  .option('--from <wallet>', 'Wallet to send from')
+  .option('--chain <chain>', 'Network to send on (default: base, or solana for Solana recipients)')
+  .option('--dry-run', 'Check everything and show the transfer without sending it')
+  .option('-y, --yes', 'Send without asking')
+  .action((words: string[], opts: SendCommandOptions) =>
+    run(async (session) => (await import('./commands/send.js')).runSend(session, words, opts)),
+  )
+
+program
+  .command('pay <url>')
+  .description('Request a URL and pay if it answers 402 (x402)')
+  .option('--max <dollars>', 'Most this request may cost', '1')
+  .option('--from <wallet>', 'Wallet to pay from')
+  .option('-X, --method <method>', 'HTTP method (default: GET, or POST with --data)')
+  .option('-H, --header <header>', 'Request header, "Name: value". Repeatable', collect, [])
+  .option('-d, --data <body>', 'Request body')
+  .option('--dry-run', 'Show the price without paying')
+  .option('--print-header', 'Sign and print the payment header without sending it')
+  .option('-y, --yes', 'Pay without asking')
+  .action((url: string, opts: PayCommandOptions) =>
+    run(async (session) => (await import('./commands/pay.js')).runPay(session, url, opts)),
+  )
+
+program
+  .command('balance [address]')
+  .description('Show balances of a wallet, an address or a name')
+  .option('--from <wallet>', 'Stored wallet to look up')
+  .option('--chain <chains>', 'Comma-separated networks (default: every mainnet)')
+  .option('--json', 'Print the full report as JSON')
+  .action((address: string | undefined, opts: BalanceCommandOptions) =>
+    run(async (session) => (await import('./commands/balance.js')).runBalance(session, address, opts)),
+  )
+
+await program.parseAsync()

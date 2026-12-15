@@ -1,7 +1,7 @@
 {
   "name": "@agenti/cli",
   "version": "0.1.0",
-  "description": "CLI for generating MCP servers from smart contract ABIs and registering x402-gated APIs",
+  "description": "CLI for agent wallets: send, pay x402 APIs and read balances, plus MCP server generation from contract ABIs",
   "type": "module",
   "author": "nirholas",
   "license": "Apache-2.0",
@@ -28,7 +28,8 @@
     "dev": "tsup src/index.ts --format esm --no-dts --platform node --watch",
     "clean": "rm -rf dist *.tsbuildinfo",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "e2e": "vitest run --config e2e/vitest.config.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
@@ -36,8 +37,12 @@
     "typescript": "^7.0.2"
   },
   "dependencies": {
+    "@agenti/core": "workspace:*",
     "@agenti/sdk": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@solana/web3.js": "^1.99.0",
+    "@x402/core": "~2.34.0",
+    "bs58": "^5.0.0",
     "commander": "^15.1.0",
     "viem": "^2.58.10",
     "zod": "^4.6.7"
