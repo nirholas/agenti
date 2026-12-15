@@ -73,8 +73,15 @@ export {
 export type { CreateWatchOptions, WebhookInfo } from './solana/webhooks.js'
 
 // ERC-8004 agent identity
-export { registerAgent, getAgentIdentity, getAgentsByOwner } from './identity.js'
-export type { AgentIdentity, ERC8004Registration, ERC8004Service } from './identity.js'
+export {
+  registerAgent, getAgentIdentity, getAgentsByOwner,
+  ERC8004_CHAINS, getERC8004Chain,
+  agentWalletTypedData, getAgentWallet, linkAgentWallet, unlinkAgentWallet,
+} from './identity.js'
+export type {
+  AgentIdentity, ERC8004Registration, ERC8004Service,
+  ERC8004Chain, ERC8004Contracts, IdentityRpcOptions,
+} from './identity.js'
 
 // x402 payment gating
 export { withPaymentExpress, withPaymentHono, withPayment, LOCAL_FACILITATOR } from './serve.js'
