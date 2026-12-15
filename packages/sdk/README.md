@@ -92,6 +92,123 @@ await client.pay('https://api.example.com/premium', { headers })  // same author
 The key is forwarded upstream too, so a server that dedupes by idempotency key
 sees the retry before it settles at all.
 
+### Pay in ETH or SOL
+
+A resource can also be priced in a chain's own coin. Paying one is off by
+default, because a dollar cap cannot apply to a coin whose price moves. Allow it
+per network, with a cap in wei or lamports:
+
+```ts
+await client.pay(url, {
+  headers: { 'Idempotency-Key': 'report-42' },
+  spendControls: {
+    allowedAssets: [{ network: 'eip155:8453', asset: 'native', maxAmountPerPayment: '500000000000000' }],
+  },
+})
+```
+
+The SDK sends the coin, waits for it, and presents the transaction with a
+signature from your wallet, so nobody else can spend it. Use an
+`Idempotency-Key`: if the seller is unreachable after you paid, the same key
+presents the same payment again. This uses an `x402` scheme called `native`
+that is specific to agenti, so other x402 clients skip it.
+
+### Pay with a token you do have
+
+`payWithAnyToken()` uses the wallet's USDC first. If that is short, it gets a
+live quote for the missing part, checks it against an independent price, swaps,
+and pays:
+
+```ts
+const { response, funding } = await client.payWithAnyToken(url, {
+  from: { chain: 'solana', token: 'SOL' },
+  maxAmountIn: '0.05',   // never spend more SOL than this
+  minTopUp: '2',         // buy at least 2 USDC, so the next calls need no swap
+})
+console.log(funding?.transactions)
+```
+
+Jupiter (Solana to Solana) is built in. For EVM or cross-chain routes pass
+`providers` from `@agenti/plugin-uniswap` or `@agenti/plugin-bridge`, or
+anything that implements `FundingProvider`. A quote more than 2% worse than the
+Pyth or CoinGecko price is refused (`maxDeviationBps`).
+
+## Send money
+
+`pay()` also takes a person. Addresses, `.eth` and `.sol` names all work:
+
+```ts
+const sent = await client.pay('agent.eth', { amount: '5', token: 'USDC', chain: 'base' })
+console.log(sent.hash, sent.received)
+
+await client.send({ to: 'agent.sol', amount: '0.1', token: 'SOL', maxAmount: '1' })
+```
+
+A URL always starts with `https://`, so `agent.eth` and `https://agent.eth` are
+never confused, and `api.example.com` is refused rather than guessed at. Names
+are looked up on every call. If an ENS name points to a contract on Ethereum and
+has no record for the chain you are paying on, the send is refused, because the
+funds could be lost there.
+
+`token` is a symbol, a contract address, a mint, or `'native'`.
+
+### Send without gas
+
+```ts
+await client.sendGasless({
+  to: 'agent.eth',
+  amount: '5',
+  token: 'USDC',
+  chain: 'base',
+  facilitatorUrl: 'https://your-facilitator.example',
+})
+```
+
+Your wallet signs, an x402 facilitator submits and pays the gas. USDC and most
+USDT deployments need one signature. USDT on Ethereum needs a facilitator that
+offers `erc20ApprovalGasSponsoring`, such as `@agenti/facilitator` with
+`sponsorApprovals`. Native coins cannot be sent this way.
+
+### When a send fails
+
+There are two kinds of failure, and they need different handling:
+
+```ts
+import { send, TransferUnconfirmedError } from '@agenti/sdk'
+import { generateWallet } from '@agenti/core'
+
+try {
+  await send(generateWallet(), { to: 'agent.eth', amount: '5' })
+} catch (err) {
+  if (err instanceof TransferUnconfirmedError) {
+    // It may have gone through. Look up err.hash before doing anything else.
+    // For a gasless send, err.safeToRetryAfter is when the signature expires.
+  } else {
+    // Nothing was sent, or it failed on chain. Safe to try again.
+  }
+}
+```
+
+Never retry a `TransferUnconfirmedError` blindly: that is how a payment is made
+twice.
+
+## Balances on every chain
+
+```ts
+const report = await client.balances()
+report.totals     // { USDC: '12.5', ETH: '0.03' }
+report.balances   // per chain and token
+report.errors     // chains that could not be read
+```
+
+This reads the native coin, USDC and USDT on 25 EVM mainnets and Solana at once.
+A chain that does not answer is listed in `errors` and is never shown as zero,
+so check `errors` before relying on a total. Narrow it with
+`{ chains: ['base', 'solana'], tokens: ['USDC'] }`.
+
+The defaults are public RPC endpoints, which are rate limited. Set
+`AGENTI_RPC_BASE`, `AGENTI_RPC_ETHEREUM` and so on, or pass `rpcUrls`.
+
 ## Charge for something
 
 Wrap any Express, Hono, or Next.js App Router handler:
@@ -115,6 +232,36 @@ A caller with no payment gets a 402 describing exactly what to pay. A caller
 with a valid payment has it **settled on-chain before your handler runs**, so
 work is never delivered against a payment that did not land. The settlement
 receipt comes back on `X-PAYMENT-RESPONSE`.
+
+### Charge in USDT, ETH or several currencies
+
+`token` takes a symbol, and `alternatives` offers more ways to pay next to the
+main price:
+
+```ts
+import { withPaymentHono } from '@agenti/sdk/serve'
+
+const gated = withPaymentHono(async (c) => c.json({ report: 'ready' }), {
+  amount: '100000',
+  network: 'base',
+  address: '0xYourAddress',
+  facilitatorUrl: 'https://your-facilitator.example',
+  alternatives: [
+    { amount: '100000', token: 'USDT', network: 'arbitrum', address: '0xYourAddress' },
+    { amount: '50000000000000', token: 'native', network: 'base', address: '0xYourAddress' },
+  ],
+})
+```
+
+- The facilitator has to support the chains and tokens you list. The public
+  x402.org one does not settle all of these; `@agenti/facilitator` does.
+- USDT on some chains is paid through Permit2, which needs a one-time approval.
+  Set `gasSponsoring` to what your facilitator's `/supported` reports, so a payer
+  without gas can still pay.
+- Native payments are checked against the chain, must be under 15 minutes old,
+  and are accepted once. The record of spent payments lives in this process by
+  default: if several processes share an address, pass a shared `replay` store.
+- Prices in a native coin do not follow its exchange rate. You set the amount.
 
 ### Charge on Solana
 

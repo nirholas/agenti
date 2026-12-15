@@ -1,11 +1,10 @@
 # @agenti/core
 
-Wallet primitives shared by every agenti package: key generation, mnemonic
-derivation, and the wallet/balance types the rest of the stack passes around.
+What every agenti package shares: wallets, the list of chains and tokens, exact
+amount conversion, and the rules for native coin payments.
 
-This package holds no network code. It creates and derives keys, and nothing
-else, so anything that needs a wallet can depend on it without pulling in a
-chain client.
+Only `verifyNativePayment` and `settleNativePayment` use the network. Everything
+else is local.
 
 ## Install
 
@@ -37,6 +36,30 @@ validateMnemonic(phrase)                 // true
 
 const first = walletFromMnemonic(phrase)
 const second = walletFromMnemonic(phrase, 1)   // next account index
+```
+
+### Chains and tokens
+
+```ts
+import { findToken, getChainInfo, listChains, toAtomic, fromAtomic } from '@agenti/core'
+
+listChains({ testnets: false }).length     // 26
+getChainInfo('eip155:8453').key            // 'base'
+findToken('arbitrum', 'USDT')?.address     // 0xFd08...
+findToken('base', 'USDT')                  // undefined: not in the registry there
+
+toAtomic('1.5', 6)                         // 1500000n, never through a float
+fromAtomic(1500000n, 6)                    // '1.5'
+```
+
+The registry covers 25 EVM mainnets, Solana and four testnets, with USDC and
+USDT where the issuer lists them. USDC and USDT on BNB Chain are Binance-Peg
+tokens with 18 decimals and are marked `bridged`. After editing it, read every
+entry back from its chain:
+
+```bash
+pnpm --filter @agenti/core build
+node packages/core/scripts/verify-registry.mjs
 ```
 
 ## API

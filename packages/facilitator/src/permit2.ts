@@ -8,13 +8,14 @@
  */
 import { createWalletClient, http, parseTransaction, publicActions, recoverTransactionAddress } from 'viem'
 import type { TransactionSerialized } from 'viem'
-import { nonceManager, privateKeyToAccount } from 'viem/accounts'
+import { privateKeyToAccount } from 'viem/accounts'
 import { x402Facilitator } from '@x402/core/facilitator'
 import type { PaymentPayload as X402PaymentPayload, PaymentRequirements } from '@x402/core/types'
 import { toFacilitatorEvmSigner, x402ExactPermit2ProxyAddress } from '@x402/evm'
 import { ExactEvmScheme } from '@x402/evm/exact/facilitator'
 import { EIP2612_GAS_SPONSORING, createErc20ApprovalGasSponsoringExtension } from '@x402/extensions'
 import { resolveNetworkPair, settleableToken } from './chains.js'
+import { submitInOrder } from './submit.js'
 import type { ChainConfig } from './chains.js'
 import type { FacilitatorConfig, PaymentRequired, Permit2PaymentPayload, SettleResult, VerifyResult } from './types.js'
 
@@ -42,19 +43,23 @@ function facilitatorFor(chain: ChainConfig, config: FacilitatorConfig): Promise<
 }
 
 async function createInstance(chain: ChainConfig, config: FacilitatorConfig): Promise<x402Facilitator> {
-  const account = privateKeyToAccount(config.settlerPrivateKey!, { nonceManager })
+  const account = privateKeyToAccount(config.settlerPrivateKey!)
   const rpcUrl = config.rpcUrls?.[chain.caip2] ?? chain.rpc
   const client = createWalletClient({ account, chain: chain.viemChain, transport: http(rpcUrl) }).extend(publicActions)
   const proxy = await client.getCode({ address: x402ExactPermit2ProxyAddress })
   if (!proxy || proxy === '0x') throw new Error(`The x402 Permit2 proxy is not deployed on ${chain.caip2}`)
+
+  const settler = { address: account.address, chainId: chain.viemChain.id, client }
+  const sendTransaction = (args: { to: `0x${string}`; data?: `0x${string}`; value?: bigint; gas?: bigint }): Promise<`0x${string}`> =>
+    submitInOrder(settler, (nonce) => client.sendTransaction({ ...args, nonce } as never))
 
   const signer = toFacilitatorEvmSigner({
     address: account.address,
     getCode: (args) => client.getCode(args),
     readContract: (args) => client.readContract({ ...args, args: args.args ?? [] } as never),
     verifyTypedData: (args) => client.verifyTypedData(args as never),
-    writeContract: (args) => client.writeContract({ ...args, args: args.args ?? [] } as never),
-    sendTransaction: (args) => client.sendTransaction(args as never),
+    writeContract: (args) => submitInOrder(settler, (nonce) => client.writeContract({ ...args, args: args.args ?? [], nonce } as never)),
+    sendTransaction,
     waitForTransactionReceipt: (args) => client.waitForTransactionReceipt(args),
   })
 
@@ -87,10 +92,10 @@ async function createInstance(chain: ChainConfig, config: FacilitatorConfig): Pr
               if (missing > BigInt(sponsor.maxGasWei)) {
                 throw new Error(`approval_gas_over_limit: needs ${missing} wei, limit ${sponsor.maxGasWei}`)
               }
-              if (missing > 0n) await confirm(await client.sendTransaction({ to: from, value: missing } as never))
+              if (missing > 0n) await confirm(await sendTransaction({ to: from, value: missing }))
               hashes.push(await confirm(await client.sendRawTransaction({ serializedTransaction: serialized })))
             } else {
-              hashes.push(await confirm(await client.sendTransaction(transaction as never)))
+              hashes.push(await confirm(await sendTransaction(transaction)))
             }
           }
           return hashes

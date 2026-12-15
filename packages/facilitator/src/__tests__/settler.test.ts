@@ -9,6 +9,8 @@ vi.mock('viem', async (importOriginal) => {
   return {
     ...actual,
     createPublicClient: () => ({
+      // Answers eth_getTransactionCount: settlements reserve their own nonce.
+      request: async () => '0x0',
       waitForTransactionReceipt: async () => ({ status: receiptStatus.value }),
     }),
     createWalletClient: () => ({ writeContract: async () => '0xabc' }),

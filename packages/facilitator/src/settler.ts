@@ -1,5 +1,6 @@
 import { createPublicClient, createWalletClient, http, getAddress } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
+import { submitInOrder } from './submit.js'
 import { markNonce } from './nonce-store.js'
 import { checkAsset, resolveNetworkPair } from './chains.js'
 import type { EVMPaymentPayload, PaymentRequired, SettleResult, FacilitatorConfig } from './types.js'
@@ -67,7 +68,8 @@ export async function settlePayment(
   const { v, r, s } = splitSignature(signature)
 
   try {
-    const txHash = await walletClient.writeContract({
+    const txHash = await submitInOrder({ address: account.address, chainId: chain.id, client: publicClient }, (nonce) => walletClient.writeContract({
+      nonce,
       address: getAddress(requirements.asset as `0x${string}`),
       abi: TRANSFER_WITH_AUTH_ABI,
       functionName: 'transferWithAuthorization',
@@ -82,7 +84,7 @@ export async function settlePayment(
         r,
         s,
       ],
-    })
+    }))
 
     // writeContract does not simulate, so an authorization that reverts on-chain
     // (e.g. the payer has no balance) is still mined, and waitForTransactionReceipt

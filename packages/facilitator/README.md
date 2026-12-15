@@ -29,6 +29,7 @@ transfer. `GET /balances` is disabled.
 | `GET /health` | Status plus the CAIP-2 ids of every supported chain. |
 | `POST /verify` | Check a signature against payment requirements. Moves no funds. |
 | `POST /settle` | Verify, then broadcast the transfer and consume the nonce. |
+| `GET /supported` | Schemes, networks and gas sponsoring in the standard x402 form. |
 | `GET /balances` | The settler wallet's balance on each supported chain. |
 
 Both POST routes take `{ payment, requirements }`.
@@ -120,16 +121,48 @@ Clusters: mainnet-beta and devnet, by CAIP-2 id or by the names `solana`,
 `solana-mainnet`, `solana-devnet`. A devnet transfer is rejected against a
 mainnet price, where the asset mint is a token anyone can faucet for free.
 
-## Supported EVM chains
+## Supported chains and tokens
 
-Ethereum, Base, Arbitrum, Polygon, and Base Sepolia. Each is accepted by CAIP-2
-id (`eip155:8453`) or by its legacy x402 v1 name (`base-mainnet`).
+Every EVM chain in the `@agenti/core` registry (25 mainnets and three testnets)
+and Solana. `GET /supported` lists them in the standard x402 form.
+
+| Token | How it settles |
+|---|---|
+| USDC, and USDT where it has EIP-3009 | `transferWithAuthorization`, one signature from the payer |
+| USDT elsewhere, including Ethereum | Permit2, through the official `@x402/evm` scheme, on chains where the x402 Permit2 proxy is deployed |
+| Native coins | The payer sends the coin and proves it; needs no settler key |
 
 A payment is rejected when the chain it claims is not the chain the requirements
-asked to be paid on, so an authorization cannot be settled somewhere the
-resource never advertised. Set per-chain RPC endpoints with `ETH_RPC_URL`,
-`BASE_RPC_URL`, `ARB_RPC_URL`, `POLYGON_RPC_URL`, and `BASE_SEPOLIA_RPC_URL`,
-or pass `rpcUrls` in the config.
+name, or when the token is not in the registry for that chain, so a payer cannot
+settle a mainnet price on a testnet. You need gas on every chain you settle on.
+
+RPC endpoints come from `rpcUrls`, then `AGENTI_RPC_<CHAIN>` (and the older
+`ETH_RPC_URL`, `BASE_RPC_URL`, `ARB_RPC_URL`, `POLYGON_RPC_URL`,
+`BASE_SEPOLIA_RPC_URL`), then a public default. Set your own in production.
+
+### Paying a payer's gas
+
+Permit2 needs a one-time approval from the payer.
+
+- Tokens with EIP-2612 `permit`: always sponsored, with no extra cost to you
+  beyond the settlement.
+- Tokens without it (USDT on Ethereum): off by default. Turn it on with
+  `sponsorApprovals: { maxGasWei }`, or `FACILITATOR_SPONSOR_APPROVAL_WEI` for the
+  server. The facilitator sends the payer the missing gas, broadcasts their
+  signed approval, then settles. These are three separate transactions, so a
+  dishonest payer can keep the gas: `maxGasWei` is the most one attempt can cost.
+
+One payer's `permit` signatures share a counter. If the same wallet makes its
+first Permit2 payments in parallel, only one goes through and the others are
+refused unpaid.
+
+### More than one process
+
+Spent nonces, Solana signatures and native payments are remembered in memory. If
+you run several instances, pass a shared `replay` store for native payments and
+route each payer to one instance for Solana, or a payment could be presented to
+each of them. Use a separate settler key per instance, because they cannot
+coordinate nonces.
 
 ## API
 

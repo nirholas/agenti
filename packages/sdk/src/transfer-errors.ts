@@ -27,7 +27,8 @@ export class TransferUnconfirmedError extends Error {
 }
 
 export function reasonOf(err: unknown): string {
-  const short = (err as { shortMessage?: unknown } | undefined)?.shortMessage
-  if (typeof short === 'string') return short
+  const { shortMessage: short, details } = (err ?? {}) as { shortMessage?: unknown; details?: unknown }
+  // viem keeps the node's own words in `details`; the short form alone can be as vague as "failed".
+  if (typeof short === 'string') return typeof details === 'string' && details ? `${short} (${details})` : short
   return (err instanceof Error ? err.message : String(err)).split('\n')[0] ?? 'unknown error'
 }

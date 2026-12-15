@@ -158,7 +158,7 @@ export function transferredInLogs(
 
 async function sendEvm(prepared: PreparedSend, privateKey: `0x${string}`, params: SendParams): Promise<{ hash: string; received: bigint }> {
   const chain = prepared.chain as EvmChainInfo
-  const account = privateKeyToAccount(privateKey, { nonceManager })
+  const account = privateKeyToAccount(privateKey)
   const transport = http(rpcUrlFor(chain, params.rpcUrls))
   const publicClient = createPublicClient({ chain: chain.viemChain, transport })
   const walletClient = createWalletClient({ account, chain: chain.viemChain, transport })
@@ -182,12 +182,13 @@ async function sendEvm(prepared: PreparedSend, privateKey: `0x${string}`, params
   // Nothing has left this process until broadcastEvm(), so failures up to there
   // (gas estimation, a short balance) are plain errors.
   const releaseNonce = (): void => nonceManager.reset({ address: account.address, chainId: chain.chainId })
+  const transaction = await walletClient.prepareTransactionRequest(request as Parameters<typeof walletClient.prepareTransactionRequest>[0])
+  // Reserved here, not taken from the prepared request: a node fills in the
+  // same nonce for every send that is prepared at the same time.
+  const nonce = await nonceManager.consume({ address: account.address, chainId: chain.chainId, client: publicClient })
   let serialized: `0x${string}`
-  let nonce: number
   try {
-    const transaction = await walletClient.prepareTransactionRequest(request as Parameters<typeof walletClient.prepareTransactionRequest>[0])
-    nonce = transaction.nonce!
-    serialized = await walletClient.signTransaction(transaction as Parameters<typeof walletClient.signTransaction>[0])
+    serialized = await walletClient.signTransaction({ ...transaction, nonce } as Parameters<typeof walletClient.signTransaction>[0])
   } catch (err) {
     releaseNonce()
     throw err
