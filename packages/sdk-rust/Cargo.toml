@@ -1,0 +1,43 @@
+[package]
+name = "agenti"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Give AI agents the ability to pay with cryptocurrency: x402 payments in USDC on EVM chains and Solana"
+license = "Apache-2.0"
+repository = "https://github.com/nirholas/agenti"
+homepage = "https://agenti.cash"
+keywords = ["x402", "ai-agents", "payments", "usdc", "solana"]
+categories = ["api-bindings", "cryptography::cryptocurrencies"]
+readme = "README.md"
+
+[dependencies]
+alloy-primitives = "1.7"
+alloy-signer-local = "2.4"
+bs58 = "0.5"
+hex = "0.4"
+r402-client = "0.22"
+r402-evm = { version = "0.22", features = ["client"] }
+r402-facilitator = { version = "0.22", default-features = false, features = ["http-client"] }
+r402-http = { version = "0.22", features = ["client"] }
+r402-protocol = "0.22"
+r402-svm = { version = "0.22", features = ["client"] }
+reqwest = { version = "0.13", features = ["json"] }
+reqwest-middleware = "0.5"
+serde_json = "1"
+solana-client = "3"
+solana-keypair = "3"
+solana-pubkey = "4"
+solana-signer = "3"
+thiserror = "2"
+url = "2"
+
+[dev-dependencies]
+alloy-sol-types = "1.7"
+base64 = "0.23"
+axum = "0.8"
+solana-signature = { version = "3", features = ["verify"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+
+# A standalone crate: the repository root is a pnpm workspace, not a Cargo one.
+[workspace]
