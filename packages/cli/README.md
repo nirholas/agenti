@@ -11,6 +11,21 @@ npm install -g @agenti/cli
 npx @agenti/cli --help
 ```
 
+## Set up an AI app
+
+```bash
+agenti mcp install claude-code    # or claude-desktop, cursor, codex
+agenti mcp install cursor --daily 20 --per-payment 2
+```
+
+Adds the agenti MCP server to the app with a spending limit: $5 in any 24 hours and $1 per payment unless
+you say otherwise. It starts without a wallet, so it can look things up but not pay, and the command never
+writes a private key. Run it again to change the limits; anything else you added stays. `--dry-run` shows
+the change first.
+
+`--approve-over 2` makes payments of $2 or more wait for a person. To approve them, also set
+`AGENTI_APPROVER_TOKEN`, see [Budget and approvals](../mcp#budget-and-approvals).
+
 ## Send
 
 ```bash

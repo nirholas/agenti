@@ -66,6 +66,7 @@ The domain is `agenti.cash`. The name is the mission.
 | `@agenti/cli` | `agenti send`, `pay` and `balance` from encrypted wallets; `agenti generate` turns a verified contract into an MCP server | [packages/cli](./packages/cli) |
 | `@agenti/a2a` | Agent-to-agent merchant helpers | [packages/a2a](./packages/a2a) |
 | `@agenti/treasury` | Budgets, approvals, top-up, reports and CSV, webhooks, Safe multisig, audit log, tax and compliance helpers | [packages/treasury](./packages/treasury) |
+| `@agenti/conformance` | Attacks a wallet's spending limits in 14 ways and reports which hold. agenti stops all 14 | [packages/conformance](./packages/conformance) |
 | `@agenti/trust` | ERC-8004 reputation, DIDs, payment credentials, `.well-known/agent.json`, agent registry, trust checks | [packages/trust](./packages/trust) |
 | `@agenti/commerce` | Payment channels, streams, invoices, escrow, negotiation, pipelines, netting, revenue splits | [packages/commerce](./packages/commerce) |
 | `@agenti/contracts` | Escrow and M-of-N attestor contracts (Solidity, not audited) | [packages/contracts](./packages/contracts) |
@@ -167,7 +168,17 @@ The `@agenti/mcp` package exposes wallet, payment, market-data and Solana tools 
 
 The server binary is `packages/mcp/dist/bin.js` after `pnpm build`. Use the absolute path of your clone. Once the package is on npm, replace the command with `npx -y @agenti/mcp`.
 
-### Claude Code
+### One command
+
+From the clone, after `pnpm build`:
+
+```bash
+node packages/cli/dist/index.js mcp install claude-code   # or claude-desktop, cursor, codex
+```
+
+This sets a limit of $5 in any 24 hours and $1 per payment. Change it with `--daily` and `--per-payment`. No wallet is connected until you add a key yourself.
+
+### Claude Code by hand
 
 ```bash
 claude mcp add agenti -- node /absolute/path/to/agenti/packages/mcp/dist/bin.js

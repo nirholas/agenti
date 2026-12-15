@@ -3,6 +3,7 @@ import { Command } from 'commander'
 import { runGenerate } from './commands/generate.js'
 import { runRegister } from './commands/register.js'
 import type { BalanceCommandOptions } from './commands/balance.js'
+import type { McpInstallOptions } from './commands/mcp-install.js'
 import type { PayCommandOptions } from './commands/pay.js'
 import type { SendCommandOptions } from './commands/send.js'
 import { runWalletAdd, runWalletList } from './commands/wallet.js'
@@ -111,6 +112,22 @@ program
   .option('--json', 'Print the full report as JSON')
   .action((address: string | undefined, opts: BalanceCommandOptions) =>
     run(async (session) => (await import('./commands/balance.js')).runBalance(session, address, opts)),
+  )
+
+program
+  .command('mcp')
+  .description('Set up the agenti MCP server')
+  .command('install <app>')
+  .description('Add agenti to claude-code, claude-desktop, cursor or codex, with a spending limit')
+  .option('--daily <dollars>', 'Most the agent may spend in any 24 hours', '5')
+  .option('--per-payment <dollars>', 'Most one payment may cost', '1')
+  .option('--approve-over <dollars>', 'Ask a person for payments of this size or more')
+  .option('--dry-run', 'Show what would change without changing it')
+  .action((app: string, opts: McpInstallOptions) =>
+    run(async ({ terminal: { out } }) => {
+      const { defaultContext, runMcpInstall } = await import('./commands/mcp-install.js')
+      return runMcpInstall(app, opts, defaultContext(out))
+    }),
   )
 
 await program.parseAsync()
