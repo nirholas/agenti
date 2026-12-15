@@ -1,0 +1,28 @@
+meta {
+  name: Create a payment request
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{simstudioUrl}}/tools/receive
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "amount": 1.5,
+    "token": "USDC",
+    "chain": "base",
+    "evmAddress": "{{evmAddress}}"
+  }
+}
+
+docs {
+  Returns the address and amount to pay, valid for 30 minutes. Nothing is stored or watched.
+}

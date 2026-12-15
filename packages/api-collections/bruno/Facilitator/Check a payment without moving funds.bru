@@ -1,0 +1,48 @@
+meta {
+  name: Check a payment without moving funds
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{facilitatorUrl}}/verify
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "payment": {
+      "x402Version": 2,
+      "scheme": "exact",
+      "network": "eip155:8453",
+      "payload": {
+        "signature": "{{paymentSignature}}",
+        "authorization": {
+          "from": "{{evmAddress}}",
+          "to": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+          "value": "10000",
+          "validAfter": "0",
+          "validBefore": "1893456000",
+          "nonce": "0x0000000000000000000000000000000000000000000000000000000000000001"
+        }
+      }
+    },
+    "requirements": {
+      "scheme": "exact",
+      "network": "eip155:8453",
+      "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+      "amount": "10000"
+    }
+  }
+}
+
+docs {
+  Checks the signature, amount, recipient, asset, network and expiry. A valid payment is not yet
+  a settled one: nothing has moved and the authorization can still be used once.
+}

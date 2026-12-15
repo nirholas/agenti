@@ -1,0 +1,22 @@
+meta {
+  name: Read wallet balances
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{simstudioUrl}}/tools/balance
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "evmAddress": "{{evmAddress}}",
+    "solanaAddress": "{{solanaAddress}}"
+  }
+}

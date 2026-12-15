@@ -1,0 +1,49 @@
+meta {
+  name: Verify a payment and make it final
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{facilitatorUrl}}/settle
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "payment": {
+      "x402Version": 2,
+      "scheme": "exact",
+      "network": "eip155:8453",
+      "payload": {
+        "signature": "{{paymentSignature}}",
+        "authorization": {
+          "from": "{{evmAddress}}",
+          "to": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+          "value": "10000",
+          "validAfter": "0",
+          "validBefore": "1893456000",
+          "nonce": "0x0000000000000000000000000000000000000000000000000000000000000001"
+        }
+      }
+    },
+    "requirements": {
+      "scheme": "exact",
+      "network": "eip155:8453",
+      "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+      "amount": "10000"
+    }
+  }
+}
+
+docs {
+  On EVM chains this broadcasts the transfer from the facilitator's gas wallet, so the server
+  needs `FACILITATOR_PRIVATE_KEY`. On Solana the payer has already sent the transfer, so this
+  checks it on chain and marks the signature as used.
+}

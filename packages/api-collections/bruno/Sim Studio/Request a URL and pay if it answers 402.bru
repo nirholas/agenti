@@ -1,0 +1,27 @@
+meta {
+  name: Request a URL and pay if it answers 402
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{simstudioUrl}}/tools/pay
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "url": "https://api.example.com/report",
+    "method": "GET",
+    "evmPrivateKey": "{{evmPrivateKey}}"
+  }
+}
+
+docs {
+  The wallet key travels in the body, so reach this route over a private network only.
+}

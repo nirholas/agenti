@@ -1,0 +1,21 @@
+meta {
+  name: Trading record of a Solana wallet
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{simstudioUrl}}/tools/solana/smart-wallet
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "walletAddress": "{{solanaAddress}}"
+  }
+}

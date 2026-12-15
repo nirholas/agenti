@@ -1,0 +1,30 @@
+meta {
+  name: 1. Ask for the price 402
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{paidUrl}}
+  body: none
+  auth: none
+}
+
+script:post-response {
+  const header = res.getHeader('payment-required')
+  if (header) {
+    console.log(JSON.stringify(JSON.parse(Buffer.from(header, 'base64').toString('utf8')), null, 2))
+  } else {
+    console.log('No PAYMENT-REQUIRED header. Version 1 servers put the terms in the response body.')
+  }
+}
+
+docs {
+  Set paidUrl to any x402 API. The server answers 402 and its terms are in the PAYMENT-REQUIRED header. The script decodes them and prints them to the console.
+
+  Next, sign a payment in your terminal:
+
+      agenti pay <paidUrl> --max 0.10 --print-header
+
+  It shows the price, asks you to confirm, and prints "PAYMENT-SIGNATURE: <value>" without sending anything. Copy the value into the paymentHeader variable. Your key stays in the CLI and never enters this collection.
+}

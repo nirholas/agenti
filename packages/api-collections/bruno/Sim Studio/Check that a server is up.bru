@@ -1,0 +1,16 @@
+meta {
+  name: Check that a server is up
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{simstudioUrl}}/health
+  body: none
+  auth: none
+}
+
+docs {
+  Every server answers this route. The facilitator lists the chains it supports, the Sim Studio
+  bridge lists its tools, and the MCP server answers the plain text `ok`.
+}

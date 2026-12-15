@@ -1,0 +1,22 @@
+meta {
+  name: Crypto news
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{simstudioUrl}}/tools/market/news
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "query": "stablecoin",
+    "limit": 10
+  }
+}

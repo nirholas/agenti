@@ -1,0 +1,30 @@
+meta {
+  name: Send one MCP message
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{mcpUrl}}/mcp
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json, text/event-stream
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/list",
+    "params": {}
+  }
+}
+
+docs {
+  MCP Streamable HTTP without sessions: each POST carries one JSON-RPC message and is answered on
+  its own. Use an MCP client for real work. Listing the tools is enough to check a deployment.
+}

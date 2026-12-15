@@ -1,0 +1,479 @@
+{
+  "info": {
+    "name": "agenti",
+    "description": "The HTTP routes served by the packages in this repository. You run these servers yourself: there\nis no hosted agenti API, no API key and no account.\n\n| Server | Start it with | Default port |\n|---|---|---|\n| Facilitator | `npx agenti-facilitator` | 3402 |\n| MCP server over HTTP | `npx @agenti/mcp --http` | 3000 |\n| Sim Studio bridge | `npx agenti-simstudio` | 3200 |\n\nNone of these servers checks who is calling. Keep them on a private network, or put your own\nauthentication in front of them.\n\nAmounts named `amount` in payment objects are integers in the token's smallest unit, sent as\nstrings (`\"1000000\"` is 1 USDC).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Pay an x402 API",
+      "item": [
+        {
+          "name": "1. Ask for the price (402)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const header = pm.response.headers.get('PAYMENT-REQUIRED')",
+                  "if (header) {",
+                  "  console.log(JSON.stringify(JSON.parse(Buffer.from(header, 'base64').toString('utf8')), null, 2))",
+                  "} else {",
+                  "  console.log('No PAYMENT-REQUIRED header. Version 1 servers put the terms in the response body.')",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{paidUrl}}",
+            "description": "Set paidUrl to any x402 API. The server answers 402 and its terms are in the PAYMENT-REQUIRED header. The script decodes them and prints them to the console.\n\nNext, sign a payment in your terminal:\n\n    agenti pay <paidUrl> --max 0.10 --print-header\n\nIt shows the price, asks you to confirm, and prints \"PAYMENT-SIGNATURE: <value>\" without sending anything. Copy the value into the paymentHeader variable. Your key stays in the CLI and never enters this collection."
+          }
+        },
+        {
+          "name": "2. Retry with the payment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "PAYMENT-SIGNATURE",
+                "value": "{{paymentHeader}}"
+              }
+            ],
+            "url": "{{paidUrl}}",
+            "description": "This spends real money. A signed payment works once and expires after about a minute, so sign again if you get another 402. The receipt is in the PAYMENT-RESPONSE header. Servers that use x402 version 1 read X-PAYMENT instead: use the header name the CLI printed."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Facilitator",
+      "item": [
+        {
+          "name": "Check that a server is up",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{facilitatorUrl}}/health",
+            "description": "Every server answers this route. The facilitator lists the chains it supports, the Sim Studio\nbridge lists its tools, and the MCP server answers the plain text `ok`."
+          }
+        },
+        {
+          "name": "Check a payment without moving funds",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payment\": {\n    \"x402Version\": 2,\n    \"scheme\": \"exact\",\n    \"network\": \"eip155:8453\",\n    \"payload\": {\n      \"signature\": \"{{paymentSignature}}\",\n      \"authorization\": {\n        \"from\": \"{{evmAddress}}\",\n        \"to\": \"0x209693Bc6afc0C5328bA36FaF03C514EF312287C\",\n        \"value\": \"10000\",\n        \"validAfter\": \"0\",\n        \"validBefore\": \"1893456000\",\n        \"nonce\": \"0x0000000000000000000000000000000000000000000000000000000000000001\"\n      }\n    }\n  },\n  \"requirements\": {\n    \"scheme\": \"exact\",\n    \"network\": \"eip155:8453\",\n    \"asset\": \"0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913\",\n    \"payTo\": \"0x209693Bc6afc0C5328bA36FaF03C514EF312287C\",\n    \"amount\": \"10000\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{facilitatorUrl}}/verify",
+            "description": "Checks the signature, amount, recipient, asset, network and expiry. A valid payment is not yet\na settled one: nothing has moved and the authorization can still be used once."
+          }
+        },
+        {
+          "name": "Verify a payment and make it final",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payment\": {\n    \"x402Version\": 2,\n    \"scheme\": \"exact\",\n    \"network\": \"eip155:8453\",\n    \"payload\": {\n      \"signature\": \"{{paymentSignature}}\",\n      \"authorization\": {\n        \"from\": \"{{evmAddress}}\",\n        \"to\": \"0x209693Bc6afc0C5328bA36FaF03C514EF312287C\",\n        \"value\": \"10000\",\n        \"validAfter\": \"0\",\n        \"validBefore\": \"1893456000\",\n        \"nonce\": \"0x0000000000000000000000000000000000000000000000000000000000000001\"\n      }\n    }\n  },\n  \"requirements\": {\n    \"scheme\": \"exact\",\n    \"network\": \"eip155:8453\",\n    \"asset\": \"0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913\",\n    \"payTo\": \"0x209693Bc6afc0C5328bA36FaF03C514EF312287C\",\n    \"amount\": \"10000\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{facilitatorUrl}}/settle",
+            "description": "On EVM chains this broadcasts the transfer from the facilitator's gas wallet, so the server\nneeds `FACILITATOR_PRIVATE_KEY`. On Solana the payer has already sent the transfer, so this\nchecks it on chain and marks the signature as used."
+          }
+        },
+        {
+          "name": "Gas and USDC held by the facilitator's wallet",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{facilitatorUrl}}/balances"
+          }
+        }
+      ]
+    },
+    {
+      "name": "MCP",
+      "item": [
+        {
+          "name": "Check that a server is up",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{mcpUrl}}/health",
+            "description": "Every server answers this route. The facilitator lists the chains it supports, the Sim Studio\nbridge lists its tools, and the MCP server answers the plain text `ok`."
+          }
+        },
+        {
+          "name": "Send one MCP message",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": \"tools/list\",\n  \"params\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{mcpUrl}}/mcp",
+            "description": "MCP Streamable HTTP without sessions: each POST carries one JSON-RPC message and is answered on\nits own. Use an MCP client for real work. Listing the tools is enough to check a deployment."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sim Studio",
+      "item": [
+        {
+          "name": "Check that a server is up",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{simstudioUrl}}/health",
+            "description": "Every server answers this route. The facilitator lists the chains it supports, the Sim Studio\nbridge lists its tools, and the MCP server answers the plain text `ok`."
+          }
+        },
+        {
+          "name": "Request a URL and pay if it answers 402",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://api.example.com/report\",\n  \"method\": \"GET\",\n  \"evmPrivateKey\": \"{{evmPrivateKey}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{simstudioUrl}}/tools/pay",
+            "description": "The wallet key travels in the body, so reach this route over a private network only."
+          }
+        },
+        {
+          "name": "Read wallet balances",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evmAddress\": \"{{evmAddress}}\",\n  \"solanaAddress\": \"{{solanaAddress}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{simstudioUrl}}/tools/balance"
+          }
+        },
+        {
+          "name": "Create a payment request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 1.5,\n  \"token\": \"USDC\",\n  \"chain\": \"base\",\n  \"evmAddress\": \"{{evmAddress}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{simstudioUrl}}/tools/receive",
+            "description": "Returns the address and amount to pay, valid for 30 minutes. Nothing is stored or watched."
+          }
+        },
+        {
+          "name": "Price of a coin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"coinId\": \"solana\",\n  \"currency\": \"usd\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{simstudioUrl}}/tools/market/price"
+          }
+        },
+        {
+          "name": "Trending coins",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"limit\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{simstudioUrl}}/tools/market/trending"
+          }
+        },
+        {
+          "name": "Value locked in a DeFi protocol",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"protocol\": \"aave\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{simstudioUrl}}/tools/market/tvl"
+          }
+        },
+        {
+          "name": "Crypto news",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"stablecoin\",\n  \"limit\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{simstudioUrl}}/tools/market/news"
+          }
+        },
+        {
+          "name": "State of a pump.fun token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mint\": \"{{mint}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{simstudioUrl}}/tools/solana/token-price"
+          }
+        },
+        {
+          "name": "Buy a pump.fun token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mint\": \"{{mint}}\",\n  \"solAmount\": 0.01,\n  \"slippageBps\": 100,\n  \"solanaPrivateKey\": \"{{solanaPrivateKey}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{simstudioUrl}}/tools/solana/buy",
+            "description": "Spends real SOL. The wallet key travels in the body, so reach this route over a private network only."
+          }
+        },
+        {
+          "name": "Sell a pump.fun token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mint\": \"{{mint}}\",\n  \"tokenAmount\": 1000,\n  \"slippageBps\": 100,\n  \"solanaPrivateKey\": \"{{solanaPrivateKey}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{simstudioUrl}}/tools/solana/sell",
+            "description": "Sells real tokens. The wallet key travels in the body, so reach this route over a private network only."
+          }
+        },
+        {
+          "name": "Trading record of a Solana wallet",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"walletAddress\": \"{{solanaAddress}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{simstudioUrl}}/tools/solana/smart-wallet"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "facilitatorUrl",
+      "value": "http://localhost:3402",
+      "type": "string"
+    },
+    {
+      "key": "mcpUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "simstudioUrl",
+      "value": "http://localhost:3200",
+      "type": "string"
+    },
+    {
+      "key": "paidUrl",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "paymentHeader",
+      "value": "",
+      "type": "secret"
+    },
+    {
+      "key": "paymentSignature",
+      "value": "",
+      "type": "secret"
+    },
+    {
+      "key": "evmAddress",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "solanaAddress",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "mint",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "evmPrivateKey",
+      "value": "",
+      "type": "secret"
+    },
+    {
+      "key": "solanaPrivateKey",
+      "value": "",
+      "type": "secret"
+    }
+  ]
+}

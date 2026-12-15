@@ -1,0 +1,22 @@
+meta {
+  name: Price of a coin
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{simstudioUrl}}/tools/market/price
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "coinId": "solana",
+    "currency": "usd"
+  }
+}

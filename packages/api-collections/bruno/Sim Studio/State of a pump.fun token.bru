@@ -1,0 +1,21 @@
+meta {
+  name: State of a pump.fun token
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{simstudioUrl}}/tools/solana/token-price
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "mint": "{{mint}}"
+  }
+}

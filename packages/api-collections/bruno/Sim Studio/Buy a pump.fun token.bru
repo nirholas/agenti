@@ -1,0 +1,28 @@
+meta {
+  name: Buy a pump.fun token
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{simstudioUrl}}/tools/solana/buy
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "mint": "{{mint}}",
+    "solAmount": 0.01,
+    "slippageBps": 100,
+    "solanaPrivateKey": "{{solanaPrivateKey}}"
+  }
+}
+
+docs {
+  Spends real SOL. The wallet key travels in the body, so reach this route over a private network only.
+}

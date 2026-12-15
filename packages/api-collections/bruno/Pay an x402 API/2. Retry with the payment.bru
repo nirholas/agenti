@@ -1,0 +1,19 @@
+meta {
+  name: 2. Retry with the payment
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{paidUrl}}
+  body: none
+  auth: none
+}
+
+headers {
+  PAYMENT-SIGNATURE: {{paymentHeader}}
+}
+
+docs {
+  This spends real money. A signed payment works once and expires after about a minute, so sign again if you get another 402. The receipt is in the PAYMENT-RESPONSE header. Servers that use x402 version 1 read X-PAYMENT instead: use the header name the CLI printed.
+}

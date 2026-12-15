@@ -1,0 +1,21 @@
+meta {
+  name: Trending coins
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{simstudioUrl}}/tools/market/trending
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "limit": 10
+  }
+}
