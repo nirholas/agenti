@@ -41,3 +41,28 @@ jobs:
       # for the accepted-with-a-reason list.
       - name: Audit production dependencies
         run: pnpm run check:audit
+
+  # The projects under x402/ are outside the pnpm workspace, so the job above
+  # never sees them. Only the ones a push or pull request touches are tested.
+  x402:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Check the index
+        run: node scripts/x402.mjs index --check
+
+      - name: Test changed projects
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/x402.mjs run test --changed "$BASE"
