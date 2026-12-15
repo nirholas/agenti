@@ -1,4 +1,6 @@
-export type Chain = 'base' | 'arbitrum' | 'ethereum' | 'polygon' | 'solana'
+import type { Chain } from './chains.js'
+
+export type { Chain } from './chains.js'
 
 export interface EVMWallet {
   address: `0x${string}`
