@@ -1,0 +1,55 @@
+{
+  "name": "@agenti/commerce",
+  "version": "0.1.0",
+  "type": "module",
+  "author": "nirholas",
+  "license": "Apache-2.0",
+  "description": "Agent-to-agent commerce: payment channels, invoices, escrow, verified work, negotiation, pipelines, netting and facilitator failover",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nirholas/agenti",
+    "directory": "packages/commerce"
+  },
+  "homepage": "https://agenti.cash",
+  "bugs": {
+    "url": "https://github.com/nirholas/agenti/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm,cjs --dts",
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "tsup": "^9.0.0",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@agenti/core": "workspace:*",
+    "@agenti/sdk": "workspace:*",
+    "@x402/core": "~2.34.0",
+    "@x402/evm": "~2.34.0",
+    "@x402/svm": "~2.34.0",
+    "@0xsplits/splits-sdk": "^6.7.0",
+    "viem": "^2.58.10"
+  }
+}
