@@ -1,0 +1,17 @@
+{
+	"name": "x402 Strip Club",
+	"image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+	"forwardPorts": [5173, 8787],
+	"portsAttributes": {
+		"5173": { "label": "Club (dev, demo mode)", "onAutoForward": "openBrowser" },
+		"8787": { "label": "Club server (npm start)" }
+	},
+	"containerEnv": { "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD": "1" },
+	"postCreateCommand": "npm ci",
+	"postAttachCommand": "echo 'Run: npm run dev  (then open the forwarded port 5173, add ?express to skip the alley)'",
+	"customizations": {
+		"vscode": {
+			"extensions": ["vitest.explorer", "editorconfig.editorconfig"]
+		}
+	}
+}

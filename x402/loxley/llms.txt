@@ -1,0 +1,47 @@
+# Loxley
+
+> Loxley is an open-source x402 payment rail for Robinhood Chain: a self-hostable facilitator, a failover router SDK, a settlement explorer and a per-request escrow for USDG payments on eip155:4663 and its testnet eip155:46630.
+
+Loxley is a pnpm TypeScript monorepo with Foundry contracts, Apache-2.0. USDG implements neither EIP-3009 nor EIP-2612, so every payment is a Permit2 witness transfer through the canonical x402 proxies. It also ships deterministic deploy scripts for the ERC-8004 agent identity registries. The packages are not published to npm; work from a clone (`git clone --recurse-submodules`). Loxley does not operate a hosted facilitator. Not affiliated with Robinhood Markets or Paxos.
+
+## Run it
+
+Requires Node `^22.20.0 || >=24.5.0`, pnpm 10 and Foundry.
+
+- `pnpm install`, `pnpm -r build`, `pnpm test` (Vitest), `pnpm typecheck`
+- `pnpm contracts:test`: Foundry tests (needs the submodules in `contracts/lib`)
+- `pnpm facilitator`: run the facilitator on http://localhost:4663 (set `FACILITATOR_PRIVATE_KEY` in `.env`; endpoints `/verify`, `/settle`, `/supported`, `/gas-grant`, `/health`, `/stats`, `/metrics`)
+- `pnpm scan`: index settlements and serve the explorer on http://localhost:4664
+
+## Docs
+
+- [README](https://github.com/nirholas/loxley/blob/HEAD/README.md): overview, quickstart, funds and keys, FAQ
+- [Why this exists](https://github.com/nirholas/loxley/blob/HEAD/README.md#why-this-exists)
+- [What is in the box](https://github.com/nirholas/loxley/blob/HEAD/README.md#what-is-in-the-box)
+- [Quickstart](https://github.com/nirholas/loxley/blob/HEAD/README.md#quickstart)
+- [Pay a 402 in USDG](https://github.com/nirholas/loxley/blob/HEAD/README.md#pay-a-402-in-usdg)
+- [Charge for an endpoint with facilitator failover](https://github.com/nirholas/loxley/blob/HEAD/README.md#charge-for-an-endpoint-with-facilitator-failover)
+- [Run a facilitator](https://github.com/nirholas/loxley/blob/HEAD/README.md#run-a-facilitator)
+- [Run the explorer](https://github.com/nirholas/loxley/blob/HEAD/README.md#run-the-explorer)
+- [Contracts](https://github.com/nirholas/loxley/blob/HEAD/README.md#contracts): addresses and deploy status
+- [What it does with funds and keys](https://github.com/nirholas/loxley/blob/HEAD/README.md#what-it-does-with-funds-and-keys)
+- [FAQ](https://github.com/nirholas/loxley/blob/HEAD/README.md#faq)
+- [Documentation index](https://github.com/nirholas/loxley/blob/HEAD/docs/README.md)
+- [x402 on Robinhood Chain](https://github.com/nirholas/loxley/blob/HEAD/docs/robinhood-chain-x402.md): addresses, the USDG Permit2 constraint, gas
+- [Architecture](https://github.com/nirholas/loxley/blob/HEAD/docs/architecture.md)
+- [Facilitator](https://github.com/nirholas/loxley/blob/HEAD/docs/facilitator.md): configuration, endpoints, gas grants
+- [SDK](https://github.com/nirholas/loxley/blob/HEAD/docs/sdk.md): @loxley/chain and @loxley/sdk (FacilitatorRouter, createRobinhoodPayer, approval helpers)
+- [Scan](https://github.com/nirholas/loxley/blob/HEAD/docs/scan.md): the settlement explorer and its API
+- [Escrow](https://github.com/nirholas/loxley/blob/HEAD/docs/escrow.md): LoxleyEscrow lifecycle and signed types
+- [Contracts](https://github.com/nirholas/loxley/blob/HEAD/docs/contracts.md): deploy scripts and addresses
+- [Deploy checklist](https://github.com/nirholas/loxley/blob/HEAD/docs/deploy.md)
+- [Upstream](https://github.com/nirholas/loxley/blob/HEAD/docs/upstream-pr.md): making eip155:4663 a first-class x402 network
+- [Skill: x402 on Robinhood Chain](https://github.com/nirholas/loxley/blob/HEAD/skills/x402-on-robinhood-chain/SKILL.md): building buyers and sellers on this rail
+- [AGENTS.md](https://github.com/nirholas/loxley/blob/HEAD/AGENTS.md): guidance for coding agents
+
+## Project
+
+- [Source](https://github.com/nirholas/loxley)
+- [Issues](https://github.com/nirholas/loxley/issues)
+- [Discussions](https://github.com/nirholas/loxley/discussions)
+- [All repositories by nirholas](https://github.com/nirholas/nirholas#readme)

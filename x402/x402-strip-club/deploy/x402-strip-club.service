@@ -1,0 +1,33 @@
+# systemd unit for x402 Strip Club.
+#
+#   sudo cp deploy/x402-strip-club.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now x402-strip-club
+#
+# Expects the app in /opt/x402-strip-club (npm ci && npm run build done) and its
+# settings in /etc/x402-strip-club.env (see .env.example).
+
+[Unit]
+Description=x402 Strip Club
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=x402-strip-club
+Group=x402-strip-club
+WorkingDirectory=/opt/x402-strip-club
+EnvironmentFile=/etc/x402-strip-club.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node server/index.mjs
+Restart=on-failure
+RestartSec=3
+# The server drains for up to 70 s so a payment mid-settlement can confirm.
+TimeoutStopSec=80
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadOnlyPaths=/opt/x402-strip-club
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,91 @@
+{
+  "name": "@nirholas/x402-providers",
+  "version": "1.0.1",
+  "description": "Provider pages are the trust layer for paid agent APIs. Every endpoint a host exposes, its pricing, categories, which facilitators list it and listing-quality signals, on one page, so a raw URL that happened to return HTTP 402 becomes a known entity you can evaluate before routing real money to it.",
+  "keywords": [
+    "x402",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "ai-agents",
+    "agentic-commerce",
+    "agent-payments",
+    "paid-api",
+    "usdc",
+    "stablecoin",
+    "micropayments",
+    "http-402",
+    "base",
+    "solana",
+    "cloudflare-workers",
+    "three-ws",
+    "x402-providers",
+    "api-directory",
+    "provider-reputation",
+    "trust-layer",
+    "x402-provider-directory",
+    "paid-api-reputation",
+    "api-operator-profiles",
+    "agent-trust-layer",
+    "claude",
+    "cursor",
+    "chatgpt",
+    "gemini",
+    "agent-tools"
+  ],
+  "homepage": "https://three.ws/providers",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nirholas/x402-providers.git"
+  },
+  "bugs": "https://github.com/nirholas/x402-providers/issues",
+  "license": "Apache-2.0",
+  "author": "nirholas (https://github.com/nirholas)",
+  "funding": "https://three.ws",
+  "type": "module",
+  "main": "./src/core/catalog.js",
+  "exports": {
+    ".": "./src/core/catalog.js",
+    "./analysis": "./src/core/analysis.js",
+    "./source": "./src/core/source.js",
+    "./rest": "./src/core/rest.js",
+    "./server": "./src/server.js",
+    "./worker": "./src/worker.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "x402-providers": "bin/cli.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "public",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "llms.txt",
+    "server.json"
+  ],
+  "mcpName": "io.github.nirholas/x402-providers",
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "node bin/cli.js serve",
+    "mcp": "node bin/cli.js",
+    "snapshot": "node bin/cli.js snapshot --out catalog.json",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "lint": "node scripts/lint.mjs",
+    "check": "node scripts/lint.mjs && node --test test/*.test.js && npm pack --dry-run --silent",
+    "doctor": "node bin/cli.js doctor"
+  },
+  "dependencies": {
+    "@nirholas/agent-api-kit": "^0.4.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

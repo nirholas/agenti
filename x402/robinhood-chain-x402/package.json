@@ -1,0 +1,97 @@
+{
+  "name": "hood402",
+  "version": "0.1.1",
+  "description": "x402 payment rail for USDG on Robinhood Chain (chain 4663). Spec-conformant `exact`/EIP-3009 server middleware, client fetch wrapper, and a self-hostable facilitator. Speaks the x402 version 1 wire format, so it interoperates with other x402 v1 clients.",
+  "keywords": [
+    "x402",
+    "hood402",
+    "robinhood",
+    "robinhood-chain",
+    "usdg",
+    "eip-3009",
+    "transferwithauthorization",
+    "payments",
+    "402",
+    "http-402",
+    "payment-required",
+    "paywall",
+    "micropayments",
+    "agent-payments",
+    "facilitator",
+    "express",
+    "hono",
+    "typescript",
+    "viem",
+    "stablecoin"
+  ],
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "nirholas (https://x.com/nichxbt)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nirholas/robinhood-chain-x402.git"
+  },
+  "homepage": "https://nirholas.github.io/robinhood-chain-x402/",
+  "bugs": {
+    "url": "https://github.com/nirholas/robinhood-chain-x402/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": "^22.20.0 || >=24.5.0"
+  },
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "import": "./dist/server/index.js",
+      "require": "./dist/server/index.cjs"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "import": "./dist/client/index.js",
+      "require": "./dist/client/index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests",
+    "test:watch": "vitest",
+    "verify:usdg": "node scripts/verify-usdg.mjs",
+    "e2e": "tsx examples/e2e.ts",
+    "demo:server": "tsx examples/demo-server.ts",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "peerDependencies": {
+    "viem": "^2.58.10"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "express": "^5.3.0",
+    "tsup": "^9.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^7.0.2",
+    "viem": "^2.58.10",
+    "vitest": "^5.1.2"
+  },
+  "workspaces": [
+    "facilitator"
+  ],
+  "overrides": {
+    "ws@>=8.0.0 <8.23.0": "^8.23.1",
+    "ws@>=7.0.0 <7.5.14": "^7.5.14"
+  }
+}

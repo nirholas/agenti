@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio 402 — Book a class</title>
+<meta name="description" content="Class and session booking server — fitness studios and workshop hosts sell seats per-class via x402.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/favicon.svg">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="x402-classes">
+<meta property="og:title" content="Studio 402 — Book a class">
+<meta property="og:description" content="Class and session booking server — fitness studios and workshop hosts sell seats per-class via x402.">
+<meta property="og:image" content="/og.svg">
+<meta property="og:image:type" content="image/svg+xml">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Studio 402 — Book a class">
+<meta name="twitter:description" content="Class and session booking server — fitness studios and workshop hosts sell seats per-class via x402.">
+<meta name="twitter:image" content="/og.svg">
+<script>
+  // Drop-in checkout modal (proprietary npm package, loaded from CDN — never vendored).
+  // `checkout-origin` points the Solana rail at THIS server's /api/x402-checkout,
+  // which builds the SPL transfer Phantom signs. The Base rail needs no server.
+  const x402Modal = document.createElement("script");
+  x402Modal.type = "module";
+  x402Modal.src = "https://unpkg.com/@three-ws/x402-payment-modal";
+  x402Modal.dataset.x402CheckoutOrigin = location.origin;
+  x402Modal.dataset.x402BrandName = "Studio 402";
+  x402Modal.dataset.x402FooterNote = "x402 · USDC on Base or Solana";
+  document.head.appendChild(x402Modal);
+</script>
+<style>
+  :root {
+    --accent: #0052ff;
+    --bg: #ffffff; --fg: #0a0b0d; --muted: #5b616e;
+    --card: #f6f7f9; --line: #e5e7eb; --ok: #098551; --warn: #b45309;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0a0b0d; --fg: #f2f4f7; --muted: #9aa0ab; --card: #16181d; --line: #262931; --ok: #27c48a; --warn: #f0b429; }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.55;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 80px; }
+  header h1 { font-size: 1.9rem; letter-spacing: -0.02em; }
+  header p.tag { color: var(--muted); margin-top: 4px; }
+  .badge {
+    display: inline-block; font-size: .75rem; font-weight: 600; color: var(--accent);
+    border: 1px solid var(--accent); border-radius: 999px; padding: 2px 10px; margin-bottom: 12px;
+  }
+  section { margin-top: 32px; }
+  h2 { font-size: 1.1rem; margin-bottom: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  label { font-size: .8rem; color: var(--muted); display: block; margin-bottom: 4px; }
+  input, select {
+    background: var(--bg); color: var(--fg); border: 1px solid var(--line);
+    border-radius: 8px; padding: 9px 10px; font-size: .95rem; min-width: 0;
+  }
+  .field { flex: 1 1 160px; }
+  .field input, .field select { width: 100%; }
+  button.pay {
+    background: var(--accent); color: #fff; border: 0; border-radius: 10px;
+    padding: 12px 20px; font-size: 1rem; font-weight: 600; cursor: pointer; width: 100%;
+  }
+  button.pay:hover { filter: brightness(1.1); }
+  button.pay:disabled { opacity: .5; cursor: not-allowed; }
+  button.ghost {
+    background: transparent; color: var(--accent); border: 1px solid var(--accent);
+    border-radius: 10px; padding: 10px 16px; font-weight: 600; cursor: pointer;
+  }
+  .price { color: var(--muted); font-size: .85rem; text-align: center; margin-top: 8px; }
+  .session {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+    margin-bottom: 8px; cursor: pointer; background: var(--bg);
+  }
+  .session:hover, .session.sel { border-color: var(--accent); }
+  .session.sel { box-shadow: inset 0 0 0 1px var(--accent); }
+  .session .when { font-weight: 600; font-size: .92rem; }
+  .session .meta { color: var(--muted); font-size: .82rem; }
+  .seats { font-size: .82rem; font-weight: 600; white-space: nowrap; color: var(--ok); }
+  .seats.low { color: var(--warn); }
+  .seats.none { color: var(--muted); }
+  pre {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px; overflow-x: auto; font-size: .8rem; margin-top: 12px;
+  }
+  .ticket { border-left: 4px solid var(--ok); }
+  .ticketgrid { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+  .qr { width: 168px; height: 168px; background: #fff; border-radius: 10px; padding: 8px; flex: 0 0 auto; }
+  .seatno { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.03em; color: var(--accent); line-height: 1; }
+  .hint { color: var(--muted); font-size: .85rem; margin-top: 10px; }
+  .hidden { display: none; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="badge">x402 demo — pay in USDC on Base <em>or</em> Solana</span>
+    <h1 id="studioName">Book a class</h1>
+    <p class="tag">The timetable is free to read — you only pay for the seat. $0.05 buys the seat number, the calendar invite, and a signed QR pass the door scans. Connect Phantom (Solana) or MetaMask (Base); the modal reads the 402 and picks the rail. Agents use the <a href="/.well-known/x402">x402 manifest</a>; humans use this page.</p>
+  </header>
+
+  <section>
+    <h2>1 · Pick a class <span style="color:var(--muted);font-weight:400">(free — the schedule costs nothing)</span></h2>
+    <div class="card">
+      <div class="row">
+        <div class="field"><label for="filter">Class</label>
+          <select id="filter"><option value="">All classes</option></select>
+        </div>
+        <div class="field"><label for="days">Next</label>
+          <select id="days"><option value="3">3 days</option><option value="7" selected>7 days</option><option value="14">14 days</option></select>
+        </div>
+      </div>
+      <div id="sessions"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>2 · Take a seat <span style="color:var(--muted);font-weight:400">($0.05 via x402)</span></h2>
+    <div class="card">
+      <div class="row">
+        <div class="field"><label for="name">Your name</label><input id="name" placeholder="Ada Lovelace"></div>
+        <div class="field"><label for="email">Email (optional)</label><input id="email" placeholder="ada@example.com"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="chosen">Selected class</label><input id="chosen" placeholder="pick one above" readonly></div>
+      </div>
+      <button class="pay" id="enrollBtn" disabled
+        data-x402-method="POST"
+        data-x402-merchant="Studio 402" data-x402-action="Enroll">
+        Pay $0.05 &amp; take a seat
+      </button>
+      <div class="price" id="policyLine">Seats are non-refundable once the pass is issued</div>
+    </div>
+  </section>
+
+  <section id="result" class="hidden">
+    <h2>Your pass</h2>
+    <div class="card ticket">
+      <div class="ticketgrid">
+        <img class="qr" id="qr" alt="QR pass — scan at the door">
+        <div>
+          <div class="hint" style="margin:0">Seat</div>
+          <div class="seatno" id="seatNo">—</div>
+          <div id="ticketSummary" style="margin-top:8px"></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button class="ghost" id="icsBtn">Download calendar invite (.ics)</button>
+        <button class="ghost" id="verifyBtn">Verify this pass</button>
+      </div>
+      <pre id="artifact"></pre>
+    </div>
+  </section>
+
+  <footer class="hint" style="margin-top:40px">
+    Powered by <a href="https://x402.org">x402</a> — dual-rail USDC (Base + Solana). Payment UI by
+    <code>@three-ws/x402-payment-modal</code> (SIWX wallet re-entry, per-site spending caps).
+    Source: <a href="https://github.com/nirholas/x402-classes">github.com/nirholas/x402-classes</a>
+  </footer>
+</div>
+
+<script>
+  let chosen = null;      // classId
+  let ticket = null;
+  let lastPayment = null; // { network, transaction, payer } from the settled payment
+
+  const $ = (id) => document.getElementById(id);
+
+  async function loadSchedule() {
+    const qs = new URLSearchParams({ days: $("days").value });
+    if ($("filter").value) qs.set("class", $("filter").value);
+    const sch = await fetch(`/schedule?${qs}`).then((r) => r.json());
+    $("studioName").textContent = sch.studio.name;
+    $("policyLine").textContent = sch.passPolicy.description;
+    if ($("filter").options.length === 1) {
+      for (const c of sch.classes) {
+        const o = document.createElement("option");
+        o.value = c.id;
+        o.textContent = `${c.name} · ${c.instructor}`;
+        $("filter").appendChild(o);
+      }
+    }
+    renderSessions(sch.sessions);
+  }
+
+  function renderSessions(sessions) {
+    const box = $("sessions");
+    box.innerHTML = "";
+    if (!sessions.length) { box.innerHTML = "<em>Nothing on in that window.</em>"; return; }
+    for (const s of sessions.slice(0, 25)) {
+      const el = document.createElement("div");
+      el.className = "session";
+      const seatClass = s.seatsLeft === 0 ? "none" : s.seatsLeft <= 3 ? "low" : "";
+      el.innerHTML =
+        `<div><div class="when">${s.date.slice(5)} ${s.time} · ${s.name}</div>` +
+        `<div class="meta">${s.instructor} · ${s.room} · ${s.durationMinutes} min</div></div>` +
+        `<div class="seats ${seatClass}">${s.seatsLeft === 0 ? "full" : s.seatsLeft + " left"}</div>`;
+      if (s.seatsLeft > 0 && s.enrollmentOpen) {
+        el.onclick = () => {
+          chosen = s.classId;
+          $("chosen").value = `${s.name} — ${s.date} ${s.time}`;
+          document.querySelectorAll(".session").forEach((x) => x.classList.remove("sel"));
+          el.classList.add("sel");
+          $("enrollBtn").disabled = false;
+          $("enrollBtn").setAttribute("data-x402-endpoint", `/enroll/${encodeURIComponent(chosen)}`);
+          syncBody();
+        };
+      } else {
+        el.style.opacity = ".55";
+        el.style.cursor = "not-allowed";
+      }
+      box.appendChild(el);
+    }
+  }
+
+  function syncBody() {
+    $("enrollBtn").setAttribute("data-x402-body", JSON.stringify({
+      name: $("name").value || "Walk-in (demo)",
+      email: $("email").value || undefined,
+    }));
+  }
+  $("name").addEventListener("input", syncBody);
+  $("email").addEventListener("input", syncBody);
+  $("filter").addEventListener("change", loadSchedule);
+  $("days").addEventListener("change", loadSchedule);
+  loadSchedule();
+
+  // `x402:result` bubbles from the clicked button with detail = PayResult:
+  // { ok, result, payment: { network, transaction, payer }, response }.
+  addEventListener("x402:result", (e) => {
+    const artifact = e.detail?.result ?? e.detail;
+    if (!artifact?.passId) return;
+    lastPayment = e.detail?.payment ?? null;
+    renderTicket(artifact);
+    loadSchedule(); // seat counts moved
+  });
+
+  addEventListener("x402:error", (e) => {
+    if (e.detail?.error?.code === "cancelled") return;
+    console.error("x402 payment failed:", e.detail?.error);
+  });
+
+  function renderTicket(t) {
+    ticket = t;
+    $("result").classList.remove("hidden");
+    $("qr").src = t.pass.qrSvgDataUri;
+    $("seatNo").textContent = t.seatNumber;
+    const c = t.classDetails;
+    $("ticketSummary").innerHTML =
+      `<strong>${c.name}</strong><div class="hint" style="margin:2px 0">${c.date} ${c.time}–${c.endsAt} · ${c.instructor} · ${c.room}</div>` +
+      `<div class="hint" style="margin:2px 0">${c.address}</div>` +
+      `<div class="hint" style="margin:2px 0">Pass expires ${new Date(t.pass.expiresAt).toLocaleString()}</div>` +
+      (lastPayment
+        ? `<div class="hint" style="margin:2px 0">Paid on <strong>${lastPayment.network}</strong>` +
+          (lastPayment.transaction ? ` · tx <code>${String(lastPayment.transaction).slice(0, 18)}…</code>` : "") + `</div>`
+        : "");
+    $("artifact").textContent = JSON.stringify(
+      { ...t, ics: (t.ics ?? "").slice(0, 40) + "…", pass: { ...t.pass, qrSvgDataUri: "data:image/svg+xml;base64,…" } },
+      null, 2,
+    );
+    $("result").scrollIntoView({ behavior: "smooth" });
+  }
+
+  $("icsBtn").onclick = () => {
+    if (!ticket?.ics) return;
+    const a = document.createElement("a");
+    a.href = "data:text/calendar;base64," + ticket.ics;
+    a.download = ticket.passId + ".ics";
+    a.click();
+  };
+
+  $("verifyBtn").onclick = async () => {
+    if (!ticket) return;
+    const res = await fetch(ticket.pass.verifyUrl);
+    $("artifact").textContent = JSON.stringify(await res.json(), null, 2);
+  };
+</script>
+</body>
+</html>

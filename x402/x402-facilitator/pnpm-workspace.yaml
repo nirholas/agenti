@@ -1,0 +1,27 @@
+# pnpm 10+ reads settings from this file and ignores the "pnpm" field in
+# package.json. The overrides mirror package.json so both pnpm 9 (Dockerfile)
+# and newer pnpm resolve identically.
+packages:
+  - .
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  - '@typescript-eslint/eslint-plugin@8.75.0'
+  - '@typescript-eslint/parser@8.75.0'
+  - '@typescript-eslint/project-service@8.75.0'
+  - '@typescript-eslint/scope-manager@8.75.0'
+  - '@typescript-eslint/tsconfig-utils@8.75.0'
+  - '@typescript-eslint/type-utils@8.75.0'
+  - '@typescript-eslint/types@8.75.0'
+  - '@typescript-eslint/typescript-estree@8.75.0'
+  - '@typescript-eslint/utils@8.75.0'
+  - '@typescript-eslint/visitor-keys@8.75.0'
+  - typescript-eslint@8.75.0
+overrides:
+  cross-spawn@^7: ^7.1.1
+  '@vitest/mocker@>=4.1.11 <4.1.12': ^4.1.12
+  '@vitest/mocker@>=2.1.0-beta.7.0.0 <4.1.12': ^4.1.12
+  '@humanfs/node@<0.16.8': ^0.16.8
+  ws@>=8.0.0 <8.21.0: ^8.21.0
+  ws@>=8.0.0 <8.20.1: ^8.21.0
+  esbuild@>=0.27.3 <0.28.1: ^0.28.1

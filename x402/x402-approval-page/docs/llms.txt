@@ -1,0 +1,20 @@
+# x402-approval-page
+
+> x402-approval-page is a TypeScript Express service for human-in-the-loop approvals: an AI agent that hit its spending cap opens a request, a person pays the request's own amount in USDC over x402 on Base or Solana, and that payment is the approval.
+
+The agent polls for the outcome at $0.001 and receives a signed grant. The payment settles to the operator's pay-to address, not to the merchant. Signatures are HMAC-SHA256 under the operator's SIGNING_SECRET, so only this server can verify them. Approval links are unauthenticated, and GET /requests lists recent ids for free. Unknown, declined and expired requests are refused before a payment settles. Apache-2.0.
+
+## Docs
+
+- [Site](https://nirholas.github.io/x402-approval-page/): overview, pricing and quick start
+- [Tutorial](https://nirholas.github.io/x402-approval-page/tutorial.md): Tutorial
+- [API reference](https://nirholas.github.io/x402-approval-page/api.md): API reference
+- [For agents](https://nirholas.github.io/x402-approval-page/agents.md): For AI agents
+- [skill.md](https://github.com/nirholas/x402-approval-page/blob/main/skill.md): agent-facing endpoints, prices and schemas
+- [openapi.json](https://github.com/nirholas/x402-approval-page/blob/main/openapi.json): OpenAPI 3.1 including the 402 responses
+
+## Source
+
+- [Repository](https://github.com/nirholas/x402-approval-page)
+- [README](https://github.com/nirholas/x402-approval-page#readme)
+- [x402 Suite](https://github.com/nirholas/x402-suite): the catalog this service belongs to

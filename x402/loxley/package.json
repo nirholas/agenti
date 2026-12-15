@@ -1,0 +1,50 @@
+{
+  "name": "loxley",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The x402 rail for Robinhood Chain: chain registry, facilitator, facilitator router, settlement explorer, and escrow.",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/nirholas/loxley#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nirholas/loxley.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nirholas/loxley/issues"
+  },
+  "keywords": [
+    "x402",
+    "robinhood-chain",
+    "usdg",
+    "permit2",
+    "facilitator",
+    "escrow",
+    "erc-8004",
+    "ai-agents",
+    "agent-payments",
+    "viem",
+    "hono",
+    "typescript",
+    "foundry"
+  ],
+  "packageManager": "pnpm@10.32.1",
+  "engines": {
+    "node": "^22.20.0 || >=24.5.0"
+  },
+  "scripts": {
+    "build": "pnpm -r --filter './packages/*' run build && pnpm -r --filter './apps/*' run build",
+    "test": "pnpm -r run test",
+    "typecheck": "pnpm -r run typecheck",
+    "contracts:build": "cd contracts && forge build",
+    "contracts:test": "cd contracts && forge test -vv",
+    "facilitator": "pnpm --filter @loxley/facilitator start",
+    "scan": "pnpm --filter @loxley/scan start",
+    "web": "pnpm --filter @loxley/web dev"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "better-sqlite3",
+      "esbuild"
+    ]
+  }
+}

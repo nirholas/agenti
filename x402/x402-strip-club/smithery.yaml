@@ -1,0 +1,9 @@
+# Smithery: build the Docker image and serve the club's Streamable HTTP MCP
+# endpoint (/mcp) from a demo-mode club. The server listens on $PORT.
+# https://smithery.ai/docs/build/project-config
+runtime: container
+build:
+  dockerfile: Dockerfile
+  dockerBuildPath: .
+startCommand:
+  type: http

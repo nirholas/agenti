@@ -1,0 +1,19 @@
+{
+  "name": "@loxley/chain",
+  "version": "0.1.0",
+  "description": "Robinhood Chain (eip155:4663) constants, viem chain definitions, USDG, and x402 default-asset registration.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "peerDependencies": { "viem": "^2.0.0", "@x402/core": "^2.0.0" },
+  "peerDependenciesMeta": { "@x402/core": { "optional": true } },
+  "devDependencies": { "typescript": "^7.0.2", "vitest": "^5.1.2", "viem": "^2.48.0", "@x402/core": "^2.33.0" }
+}

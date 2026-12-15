@@ -1,0 +1,20 @@
+# x402-receipts
+
+> x402-receipts is a TypeScript Express service that resolves a Base transaction hash or a Solana transaction signature into an HMAC-signed receipt and exports the ledger of resolved receipts as CSV and JSON, paid per call in USDC over x402.
+
+GET /receipt/:tx costs $0.001 and GET /export costs $0.01. Chain reads use public keyless RPC. The default Base network is base-sepolia; the default Solana network is mainnet but its default fee payer is a devnet sponsor, so the Solana rail needs SOLANA_FEE_PAYER (or SOLANA_NETWORK=devnet) to settle. Apache-2.0.
+
+## Docs
+
+- [Site](https://nirholas.github.io/x402-receipts/): overview, pricing and quick start
+- [Tutorial](https://nirholas.github.io/x402-receipts/tutorial.md): Tutorial — x402-receipts
+- [API reference](https://nirholas.github.io/x402-receipts/api.md): API reference — x402-receipts
+- [For agents](https://nirholas.github.io/x402-receipts/agents.md): For AI agents — x402-receipts
+- [skill.md](https://github.com/nirholas/x402-receipts/blob/main/skill.md): agent-facing endpoints, prices and schemas
+- [openapi.json](https://github.com/nirholas/x402-receipts/blob/main/openapi.json): OpenAPI 3.1 including the 402 responses
+
+## Source
+
+- [Repository](https://github.com/nirholas/x402-receipts)
+- [README](https://github.com/nirholas/x402-receipts#readme)
+- [x402 Suite](https://github.com/nirholas/x402-suite): the catalog this service belongs to

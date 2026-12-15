@@ -1,0 +1,18 @@
+// markdownlint (npm run check). Rules are tuned to the house style rather
+// than reformatting every file: long lines, inline HTML (README banner,
+// <details>), compact `|---|` tables and tabs in code samples are fine.
+// AGENT_LEDGER.md is a log several agents append to; it is not linted.
+{
+	"globs": ["**/*.md"],
+	"ignores": ["node_modules/**", "dist/**", "dist-static/**", "_site/**", "public/three/**", "AGENT_LEDGER.md"],
+	"gitignore": true,
+	"config": {
+		"default": true,
+		"MD013": false,
+		"MD033": false,
+		"MD041": false,
+		"MD060": false,
+		"MD010": { "code_blocks": false },
+		"MD024": { "siblings_only": true }
+	}
+}

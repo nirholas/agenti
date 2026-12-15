@@ -1,0 +1,64 @@
+{
+  "name": "x402-reputation",
+  "version": "0.1.0",
+  "description": "x402-reputation is a TypeScript Express service that stores signed merchant fulfillment attestations and sells a recency-weighted reliability score computed from them, $0.001 per call in USDC over x402 on Base or Solana.",
+  "license": "Apache-2.0",
+  "author": "nirholas <nichxbt@gmail.com>",
+  "type": "module",
+  "main": "dist/server.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nirholas/x402-reputation"
+  },
+  "homepage": "https://nirholas.github.io/x402-reputation/",
+  "keywords": [
+    "x402",
+    "http-402",
+    "usdc",
+    "base",
+    "solana",
+    "ai-agents",
+    "agentic-commerce",
+    "micropayments",
+    "reputation",
+    "attestations",
+    "reliability",
+    "trust",
+    "scoring",
+    "express",
+    "typescript"
+  ],
+  "scripts": {
+    "dev": "tsx src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "client": "tsx examples/agent-client.ts"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "x402": "^1.2.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "viem": "^2.58.10",
+    "x402-fetch": "^1.2.0"
+  },
+  "engines": {
+    "node": "^22.20.0 || >=24.5.0"
+  },
+  "overrides": {
+    "decode-uri-component@<=0.5.0": "^0.5.1",
+    "decode-uri-component@<=0.4.2": "^0.5.1",
+    "zod@<4.6.6": "^4.6.6",
+    "uuid@<11.1.1": "^11.1.1",
+    "ws@>=8.0.0 <8.23.0": "^8.23.1",
+    "ws@>=7.0.0 <7.5.14": "^7.5.14"
+  },
+  "bugs": {
+    "url": "https://github.com/nirholas/x402-reputation/issues"
+  }
+}

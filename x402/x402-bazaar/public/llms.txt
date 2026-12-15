@@ -1,0 +1,45 @@
+# x402 Bazaar
+
+> Search every paid API and MCP tool AI agents can buy over x402, merged across facilitators. Open source (Apache-2.0), free MCP server, REST API and website. Part of the three.ws x402 market.
+
+A live, searchable market for every paid API and MCP tool an AI agent can buy with x402, merged across every facilitator into one catalog. Search by capability, provider or type; see the exact price, network and recipient; pay any endpoint in one click.
+
+Every x402 facilitator keeps its own list of what is for sale, so an agent only ever sees one slice of the market and pays whatever that slice charges. The Bazaar merges PayAI, Coinbase CDP and any facilitator you add into one deduplicated catalog, HTTP APIs and MCP tools side by side.
+
+## Use it
+
+- MCP (stdio, any client): `npx -y @nirholas/x402-bazaar`
+- Claude Code: `claude mcp add x402-bazaar -- npx -y @nirholas/x402-bazaar`
+- Remote MCP (Streamable HTTP), hosted, free, rate-limited per IP: `https://x402-bazaar.nirholas-api.workers.dev/mcp` (or `<origin>/mcp` on any deployment)
+- Hosted site and API: https://x402-bazaar.nirholas-api.workers.dev (OpenAPI: https://x402-bazaar.nirholas-api.workers.dev/openapi.json)
+- REST: `GET /api/bazaar/list|search|providers|arbitrage|context|stats`, `GET /api/catalog.json`
+- Tool API: `POST /v1/tools/<name>` (GET for read-only tools); OpenAPI 3.1 at `/openapi.json`
+- Live site: https://three.ws/bazaar
+- Source: https://github.com/nirholas/x402-bazaar
+- npm: https://www.npmjs.com/package/@nirholas/x402-bazaar
+
+## Tools
+
+- `search_services`: Search every paid API and MCP tool listed across the public x402 facilitators (PayAI, Coinbase CDP, and any configured) in one merged, deduplicated catalog. Use it when an agent needs a capability it can buy per call with stablecoins, no account or API key. Returns ranked listings with price in USD, networks, provider host and the facilitators that list it; call get_service on a result before paying.
+- `list_services`: Browse the merged x402 catalog without a query: "what can an agent pay for?" Filter by type (http/mcp), network, max price, tag or provider host, optionally sorted cheapest first. Use search_services instead when you know what you need.
+- `get_service`: Full detail for one x402 listing by resource URL (plus tool_name for MCP listings): every payment option (network, asset, atomic amount, payTo recipient, timeout), the facilitators that list it and the price each quotes, and its input/output schema when published. Call this before paying so the amount, recipient and input shape are confirmed.
+- `service_context`: Where one listing's price sits against every comparable listing (same capability, clustered by tool name / service name / URL), its percentile, cheaper alternatives with savings, and how many endpoints its provider runs. Deterministic: every number is computed from the catalog. Use it to decide whether a price is fair before paying.
+- `catalog_status`: How big and how fresh the merged x402 catalog is: listings and providers, counts per type, network and facilitator, the top category tags, when the snapshot was taken, and any facilitator that failed. Use it to judge coverage before trusting an empty search.
+
+## Facts an agent should know
+
+- The catalog merges every configured x402 facilitator (default: PayAI, Coinbase CDP). HTTP listings dedupe by resource URL, MCP listings by (resource, tool). Each facilitator's price quote is kept (`listedBy`).
+- Prices: `usdPriceAtomic` is 6-decimal USD from known stablecoins (USDC, USDT on Base, Solana, Ethereum, Arbitrum, Optimism, Polygon, Avalanche, BNB Chain, World Chain, X Layer, Sei, Monad, Algorand). 10000 = $0.01. Other assets are shown in atomic units and excluded from USD comparisons.
+- Every tool is read-only. To buy: `get_service` → call the resource → sign its 402 challenge with an x402 client → retry with `X-PAYMENT` (v1) or `PAYMENT-SIGNATURE` (v2).
+- Hosted deployments: free tier per IP. Calls past it get HTTP 402 with x402 terms ($0.01 USDC on Base/Solana) only when the operator configured a payout wallet; otherwise HTTP 429. An API key raises the limit. The hosted endpoint above charges nothing.
+
+## Family
+
+- [x402 Bazaar](https://github.com/nirholas/x402-bazaar) (live: https://three.ws/bazaar) (this repo)
+- [x402 Providers](https://github.com/nirholas/x402-providers) (live: https://three.ws/providers)
+- [x402 Arbitrage](https://github.com/nirholas/x402-arbitrage) (live: https://three.ws/arbitrage)
+
+## Optional
+
+- [AGENTS.md](https://github.com/nirholas/x402-bazaar/blob/main/AGENTS.md): code layout and conventions
+- [Full tool schemas](/llms-full.txt)

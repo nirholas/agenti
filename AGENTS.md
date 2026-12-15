@@ -18,6 +18,7 @@ agenti is an MCP server and TypeScript SDK that give AI agents their own crypto 
 - `packages/`
 - `prompts/`
 - `scripts/`
+- `x402/` (copies of standalone x402 projects, see below)
 - `README.md`
 - `LICENSE`
 - `package.json`
@@ -51,6 +52,13 @@ Run the test and lint commands above before you consider a change finished. If a
 - Keep `README.md` accurate: if a change alters behaviour, commands or configuration, update the docs in the same commit.
 - Do not leave TODO comments, stub functions, placeholder data or commented-out code behind. Finish what you start or leave it out.
 - Small, focused commits with a subject line that describes the change, not the act of committing.
+
+## The `x402/` directory
+
+- Each project is a copy of its own repository, which stays canonical. Fix bugs there, then run `node scripts/x402.mjs sync <name>`. Edits made only in the copy are lost on the next sync.
+- They are outside the pnpm workspace on purpose. Do not add `x402/*` to `pnpm-workspace.yaml`: the publish workflow would release every one of them to npm.
+- Test one with `node scripts/x402.mjs run test <name>`. After editing `x402/sources.json`, run `node scripts/x402.mjs index`.
+- Follow the project's own `AGENTS.md` when working inside its directory. Its `LICENSE` applies there, not the root one.
 
 ## Where to raise things
 

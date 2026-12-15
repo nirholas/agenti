@@ -1,0 +1,66 @@
+{
+	"$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+	"name": "io.github.nirholas/x402-strip-club",
+	"title": "x402 Strip Club",
+	"description": "Tip dancers in a 3D nightclub over x402 (USDC on Solana): read tips, quote prices, pay.",
+	"version": "1.0.1",
+	"websiteUrl": "https://three.ws/club",
+	"repository": {
+		"url": "https://github.com/nirholas/x402-strip-club",
+		"source": "github"
+	},
+	"packages": [
+		{
+			"registryType": "npm",
+			"registryBaseUrl": "https://registry.npmjs.org",
+			"identifier": "x402-strip-club",
+			"version": "1.0.1",
+			"runtimeHint": "npx",
+			"transport": {
+				"type": "stdio"
+			},
+			"packageArguments": [
+				{
+					"type": "positional",
+					"value": "mcp"
+				}
+			],
+			"environmentVariables": [
+				{
+					"name": "X402_STRIP_CLUB_URL",
+					"description": "Club origin. Default: http://localhost:8787 if a club answers there, else https://three.ws (real USDC on mainnet).",
+					"isRequired": false,
+					"format": "string"
+				},
+				{
+					"name": "X402_STRIP_CLUB_KEYPAIR",
+					"description": "Path to a Solana CLI keypair JSON for the agent wallet. Without it (or SOLANA_PRIVATE_KEY) nothing is paid.",
+					"isRequired": false,
+					"isSecret": true,
+					"format": "filepath"
+				},
+				{
+					"name": "SOLANA_PRIVATE_KEY",
+					"description": "Alternative to X402_STRIP_CLUB_KEYPAIR: base58 secret key of the agent wallet.",
+					"isRequired": false,
+					"isSecret": true,
+					"format": "string"
+				},
+				{
+					"name": "X402_STRIP_CLUB_MAX_USDC",
+					"description": "Most USDC paid in one call.",
+					"isRequired": false,
+					"format": "string",
+					"default": "0.01"
+				},
+				{
+					"name": "X402_STRIP_CLUB_SESSION_MAX_USDC",
+					"description": "Most USDC paid per server session.",
+					"isRequired": false,
+					"format": "string",
+					"default": "0.05"
+				}
+			]
+		}
+	]
+}

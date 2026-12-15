@@ -80,6 +80,15 @@ The domain is `agenti.cash`. The name is the mission.
 
 The npm names above are the names the packages will publish under. Inside the clone, import them through the pnpm workspace, as the [examples](./examples) do.
 
+### x402 projects
+
+[`x402/`](./x402) holds copies of 73 x402 projects from the same author: 50 paid services an agent can buy from, plus facilitators, clients, checkout widgets, MCP servers and catalogs. Each one runs on its own, outside the pnpm workspace, and keeps its own license. The [index](./x402/README.md) lists them all.
+
+```bash
+node scripts/x402.mjs list
+node scripts/x402.mjs run test x402-weather-guard   # install one project and run its tests
+```
+
 ---
 
 ## Quick Start
@@ -1029,7 +1038,7 @@ These open standards and tools form the broader ecosystem agenti is part of:
 
 ## License
 
-All rights reserved. See [LICENSE](LICENSE). The package manifests under `packages/` declare Apache-2.0, which conflicts with the LICENSE file; the LICENSE file governs until the owner reconciles them.
+All rights reserved. See [LICENSE](LICENSE). The package manifests under `packages/` declare Apache-2.0, which conflicts with the LICENSE file; the LICENSE file governs until the owner reconciles them. Projects under `x402/` are covered by the `LICENSE` file in their own directory instead.
 
 ## Documentation
 

@@ -1,0 +1,298 @@
+<p align="center">
+  <a href="https://three.ws"><img src="https://three.ws/three-ws-mcp-icon.svg" alt="three.ws" width="88" height="88"></a>
+</p>
+
+<h1 align="center">@three-ws/ibm-x402-mcp</h1>
+
+<p align="center"><strong>Pay-per-use IBM Granite AI over MCP — chat, code, embeddings, analysis, and forecasting, billed in USDC on Solana. No IBM account required.</strong></p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/@three-ws/ibm-x402-mcp"><img alt="npm" src="https://img.shields.io/npm/v/@three-ws/ibm-x402-mcp?logo=npm&color=cb3837"></a>
+  <a href="https://www.npmjs.com/package/@three-ws/ibm-x402-mcp"><img alt="downloads" src="https://img.shields.io/npm/dm/@three-ws/ibm-x402-mcp?color=cb3837"></a>
+  <img alt="license" src="https://img.shields.io/npm/l/@three-ws/ibm-x402-mcp?color=3b82f6">
+  <img alt="node" src="https://img.shields.io/node/v/@three-ws/ibm-x402-mcp?color=339933&logo=node.js">
+  <a href="https://registry.modelcontextprotocol.io/?q=io.github.nirholas"><img alt="MCP Registry" src="https://img.shields.io/badge/MCP%20Registry-io.github.nirholas%2Fibm--x402--mcp-6e56cf"></a>
+  <a href="https://three.ws"><img alt="three.ws" src="https://img.shields.io/badge/built%20by-three.ws-000"></a>
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#tools">Tools</a> ·
+  <a href="#payment-flow">Payment flow</a> ·
+  <a href="#requirements">Requirements</a> ·
+  <a href="https://three.ws">three.ws</a>
+</p>
+
+---
+
+> `@three-ws/ibm-x402-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server that exposes IBM Granite foundation models as pay-per-use tools via the [x402](https://x402.org) payment protocol. End users pay **USDC on Solana** per call, with no IBM Cloud account of their own. The server operator supplies IBM credentials (`WATSONX_*`) and a receiving Solana wallet (`MCP_SVM_PAYMENT_ADDRESS`); callers supply only USDC. One free tool (`ibm_granite_getting_started`) explains prices and the flow before any payment.
+
+> Built by [three.ws](https://three.ws). Community-built and not affiliated with IBM.
+
+## How it works
+
+1. An MCP client (Claude Desktop, Claude Code, Cursor, or an agent) connects to this server.
+2. The client calls a tool — e.g. `ibm_granite_chat`.
+3. Without an x402 payment payload, the server returns a `402 PaymentRequired` envelope quoting the USDC price and the Solana receiving address.
+4. The client signs a Solana USDC transfer and retries with the payment in `_meta["x402/payment"]`.
+5. The server verifies and settles the payment via the facilitator, calls IBM watsonx.ai, and returns the result with a settlement receipt in `_meta["x402/payment-response"]`.
+
+x402-capable MCP clients handle this loop automatically.
+
+## Install
+
+```bash
+npm install @three-ws/ibm-x402-mcp
+```
+
+Run it directly with `npx` (no install needed):
+
+```bash
+MCP_SVM_PAYMENT_ADDRESS=<your-solana-wallet> \
+WATSONX_API_KEY=<ibm-api-key> \
+WATSONX_PROJECT_ID=<watsonx-project-id> \
+npx @three-ws/ibm-x402-mcp
+```
+
+Or install globally for the `ibm-x402-mcp` binary on your `PATH`:
+
+```bash
+npm install -g @three-ws/ibm-x402-mcp
+```
+
+## Quick start
+
+Whoever runs the process is the **operator**: the server fails fast at startup without a payment address and IBM credentials (`WATSONX_API_KEY`, `WATSONX_PROJECT_ID`). Callers of the running server need only USDC — no IBM account. With Claude Code, one command:
+
+```bash
+claude mcp add ibm-granite-x402 \
+  -e MCP_SVM_PAYMENT_ADDRESS=your-solana-wallet \
+  -e WATSONX_API_KEY=your-ibm-api-key \
+  -e WATSONX_PROJECT_ID=your-watsonx-project-id \
+  -- npx -y @three-ws/ibm-x402-mcp
+```
+
+Or wire the server into your MCP client config (`claude_desktop_config.json`, Cursor's `mcp.json`):
+
+```json
+{
+	"mcpServers": {
+		"ibm-x402": {
+			"command": "npx",
+			"args": ["-y", "@three-ws/ibm-x402-mcp"],
+			"env": {
+				"MCP_SVM_PAYMENT_ADDRESS": "your-solana-wallet-address",
+				"WATSONX_API_KEY": "your-ibm-cloud-api-key",
+				"WATSONX_PROJECT_ID": "your-watsonx-project-id"
+			}
+		}
+	}
+}
+```
+
+Inspect the tool surface with the MCP Inspector:
+
+```bash
+npx -y @modelcontextprotocol/inspector npx @three-ws/ibm-x402-mcp
+```
+
+## Tools
+
+| Tool                          | What it does                                                                        | Price       |
+| ----------------------------- | ----------------------------------------------------------------------------------- | ----------- |
+| `ibm_granite_getting_started` | Overview, prices, and the x402 payment flow. No payment or IBM account required.    | Free        |
+| `ibm_granite_chat`            | Conversational AI via IBM Granite (default `ibm/granite-3-8b-instruct`).            | $0.02 USDC  |
+| `ibm_granite_code`            | Code generate, review, refactor, explain, test, document.                           | $0.025 USDC |
+| `ibm_granite_embed`           | Batch text embeddings for RAG, search, and clustering (1–64 texts).                 | $0.005 USDC |
+| `ibm_granite_analyze`         | Structured document analysis: entities, sentiment, risk flags, summary, next steps. | $0.04 USDC  |
+| `ibm_granite_forecast`        | Zero-shot time-series forecasting via IBM Granite TTM (Tiny Time Mixer).            | $0.05 USDC  |
+
+Every tool is a read-only model-inference call — nothing on your machine or in any account is modified — and declares MCP tool annotations (`readOnlyHint`, `openWorldHint`, `idempotentHint`) so clients can reason about side effects before paying.
+
+### Input parameters
+
+**`ibm_granite_getting_started`** — `section` (optional: `overview` (default, everything) / `pricing` / `payment` / `tools` / `setup`).
+
+**`ibm_granite_chat`** — `messages` (required: 1–50 `{ role, content }` pairs; roles `system`/`user`/`assistant`, content ≤ 32,000 chars), `model` (default `ibm/granite-3-8b-instruct`), `max_new_tokens` (1–4096, default 1024), `temperature` (0–2, default 0.7).
+
+**`ibm_granite_code`** — `task` (required: `generate`/`review`/`refactor`/`explain`/`test`/`document`), `prompt` (required, ≤ 16,000 chars: the description for `generate`, the code for everything else), `language`, `context` (≤ 4,000 chars).
+
+**`ibm_granite_embed`** — `inputs` (required: 1–64 texts, ≤8000 chars each), `model`.
+
+**`ibm_granite_analyze`** — `document` (required), `analysis_type` (`general`/`contract`/`financial`/`technical`/`medical`/`sentiment`, default `general`), `language`.
+
+**`ibm_granite_forecast`** — `timestamps` (required: 64–1024 ISO-8601, uniform cadence, oldest first), `values` (required: 64–1024 numbers, same length), `freq` (required: pandas cadence, e.g. `1h`, `1D`), `prediction_length` (1–96), `label`.
+
+### Example calls
+
+```jsonc
+// ibm_granite_chat
+{
+  "messages": [
+    { "role": "system", "content": "You are an expert data engineer." },
+    { "role": "user", "content": "Design a lakehouse schema for IoT sensor telemetry." }
+  ],
+  "max_new_tokens": 1024,
+  "temperature": 0.7
+}
+
+// ibm_granite_code
+{ "task": "review", "prompt": "def calculate_roi(revenue, cost): return revenue / cost", "language": "Python" }
+
+// ibm_granite_embed
+{ "inputs": ["enterprise data governance", "cloud-native AI pipeline", "real-time analytics"] }
+
+// ibm_granite_analyze
+{ "document": "This Software License Agreement is entered into between...", "analysis_type": "contract" }
+
+// ibm_granite_forecast  (timestamps/values must be 64–1024 points; abbreviated here)
+{ "timestamps": ["2025-01-01T00:00:00Z", "...", "2025-03-05T00:00:00Z"], "values": [12500, "...", 13200], "freq": "1D", "prediction_length": 14, "label": "daily_revenue_usd" }
+```
+
+## Payment flow
+
+This server uses the [x402 protocol](https://x402.org) for micropayments:
+
+1. Client calls a tool without payment → `402 PaymentRequired` with the USDC amount and Solana address.
+2. Client builds and signs a Solana USDC transfer transaction.
+3. Client retries with the signed tx in `_meta["x402/payment"]`.
+4. Server verifies and settles via the configured facilitator (default PayAI).
+5. Server calls IBM watsonx.ai and returns the result with `_meta["x402/payment-response"]` (settlement receipt).
+
+```
+MCP Client (Claude Desktop / Cursor / agent)
+       │  tools/call (with x402 payment in _meta)
+       ▼
+ibm-x402-mcp (stdio MCP server)
+       │  verify + settle USDC on Solana
+       ├──► x402 facilitator (default https://facilitator.payai.network)
+       │
+       │  inference call with IAM Bearer token
+       └──► IBM watsonx.ai (us-south.ml.cloud.ibm.com)
+                 └── IBM Granite 3 8B Instruct / Embedding / TTM
+```
+
+## Requirements
+
+- **Node.js `^22.20.0` or `>=24.5.0`** (the `engines` range in `package.json`).
+- A Solana wallet address to receive USDC (`MCP_SVM_PAYMENT_ADDRESS`).
+- IBM Cloud credentials: an API key ([create one](https://cloud.ibm.com/iam/apikeys)) and a watsonx.ai project id (Project → Manage → General → Project ID), or a deployment space id.
+
+### Environment variables
+
+| Variable                  | Required                            | Default                                   |
+| ------------------------- | ----------------------------------- | ----------------------------------------- |
+| `MCP_SVM_PAYMENT_ADDRESS` | yes                                 | — (aliases: `X402_PAY_TO_SOLANA`, `X402_PAY_TO`) |
+| `WATSONX_API_KEY`         | yes                                 | —                                         |
+| `WATSONX_PROJECT_ID`      | yes (or `WATSONX_SPACE_ID`)         | —                                         |
+| `WATSONX_SPACE_ID`        | alternative to `WATSONX_PROJECT_ID` | —                                         |
+| `WATSONX_URL`             | no                                  | `https://us-south.ml.cloud.ibm.com`       |
+| `WATSONX_MODEL_ID`        | no                                  | `ibm/granite-3-8b-instruct`               |
+| `WATSONX_CODE_MODEL_ID`   | no                                  | `ibm/granite-3-8b-instruct`               |
+| `WATSONX_EMBED_MODEL_ID`  | no                                  | `ibm/granite-embedding-278m-multilingual` |
+| `WATSONX_FORECAST_MODEL`  | no                                  | `ibm/granite-ttm-512-96-r2`               |
+| `WATSONX_TIMEOUT_MS`      | no                                  | `90000`                                   |
+| `X402_FEE_PAYER_SOLANA`   | no                                  | three.ws fee payer                        |
+| `X402_FACILITATOR_URL`    | no                                  | `https://facilitator.payai.network`       |
+| `X402_FACILITATOR_TOKEN`  | no                                  | — (Bearer token for a private facilitator) |
+| `X402_ASSET_MINT_SOLANA`  | no                                  | canonical Solana USDC mint                |
+
+Regional hosts: `us-south`, `eu-de`, `eu-gb`, `jp-tok`, `au-syd`, `ca-tor` — e.g. `https://eu-de.ml.cloud.ibm.com`.
+
+## Errors
+
+Every failure state is explicit — there is no silent fallback:
+
+| State | What you see | Recovery |
+| ----- | ------------ | -------- |
+| Missing env at startup | The process exits with a one-line `configuration error: …` naming the missing variable (`MCP_SVM_PAYMENT_ADDRESS`, `WATSONX_API_KEY`, or `WATSONX_PROJECT_ID`/`WATSONX_SPACE_ID`). | Set the variable and restart. |
+| Unpaid call to a paid tool | An x402 `PaymentRequired` envelope quoting the USDC price and pay-to address — not an error; it is step 1 of the payment loop. | Pay and retry (x402-capable clients do this automatically). |
+| Invalid/underpaid payment | The facilitator rejects verification and a fresh `PaymentRequired` envelope is returned; no inference runs and no funds settle. | Re-sign against the quoted accepts. |
+| IBM-side failure | Tool result `{ "ok": false, "error": "watsonx_error", "message": "…", "status": … }` — IAM auth failure (bad `WATSONX_API_KEY`), model error, or a watsonx.ai timeout (`WATSONX_TIMEOUT_MS`, default 90 s). | The message carries IBM's reason; check credentials, project id, and region. |
+| Unexpected server fault | Tool result `{ "ok": false, "error": "internal_error", "message": "…" }`. | Retry; file an issue if it persists. |
+| Facilitator unreachable at boot | A `facilitator init warning: …` line on stderr; the server still starts and retries lazily on the first paid call. | Check `X402_FACILITATOR_URL` connectivity. |
+
+`ibm_granite_getting_started` is always free and never touches IBM or the facilitator — use it to sanity-check the server before paying.
+
+## FAQ
+
+### How do I use IBM Granite in Claude Code or Cursor without an IBM account?
+Callers need no IBM account, but whoever runs the server does: the operator sets `WATSONX_API_KEY`, `WATSONX_PROJECT_ID` and a receiving Solana wallet in `MCP_SVM_PAYMENT_ADDRESS`. Add it with `claude mcp add ibm-granite-x402 -e MCP_SVM_PAYMENT_ADDRESS=... -e WATSONX_API_KEY=... -e WATSONX_PROJECT_ID=... -- npx -y @three-ws/ibm-x402-mcp`. Callers pay per call in USDC on Solana through an x402-capable client.
+
+### What does each tool cost?
+`ibm_granite_getting_started` is free. The paid tools are `ibm_granite_chat` at $0.02, `ibm_granite_code` at $0.025, `ibm_granite_embed` at $0.005, `ibm_granite_analyze` at $0.04 and `ibm_granite_forecast` at $0.05, each in USDC per call. A call without payment returns a `PaymentRequired` envelope quoting the exact price, and no inference runs until it is paid.
+
+### How does payment work?
+This server uses the x402 payment protocol. The client calls a tool, receives a `PaymentRequired` envelope, signs a Solana USDC transfer and retries with it in `_meta["x402/payment"]`. The server verifies and settles through the configured facilitator, runs the model, and returns a settlement receipt in `_meta["x402/payment-response"]`. x402-capable MCP clients do this loop automatically.
+
+### What happens if I call a paid tool without paying?
+Nothing is charged. The server replies with a `PaymentRequired` envelope quoting the USDC price and the Solana pay-to address, and no inference runs. An invalid or underpaid payment is rejected the same way, with no funds settled. Call `ibm_granite_getting_started` first to check the setup for free.
+
+### Which tool should I use for what?
+Use `ibm_granite_chat` for conversation, `ibm_granite_code` for generate, review, refactor, explain, test or document tasks, `ibm_granite_embed` for 1 to 64 texts of embeddings, `ibm_granite_analyze` for structured document analysis, and `ibm_granite_forecast` for time series (64 to 1024 points). All are read-only inference calls.
+
+### How is it different from `@three-ws/ibm-watsonx-mcp`?
+`@three-ws/ibm-watsonx-mcp` calls watsonx.ai with your own IBM credentials and has no per-call payment. This package puts the Granite tools behind x402 so callers pay USDC per call instead of holding an IBM account. It also needs a payment address and has a different tool set (for example `ibm_granite_code` and `ibm_granite_analyze`).
+
+### Why does the server exit at startup?
+It fails fast with a one-line `configuration error` naming the missing variable, which is `MCP_SVM_PAYMENT_ADDRESS`, `WATSONX_API_KEY`, or `WATSONX_PROJECT_ID` (or `WATSONX_SPACE_ID`). Set it and restart. A facilitator warning on stderr at boot does not stop the server, which retries on the first paid call.
+
+## Related
+
+- [`@three-ws/ibm-watsonx-mcp`](https://www.npmjs.com/package/@three-ws/ibm-watsonx-mcp) — the same IBM Granite tools driven by your own IBM Cloud credentials (no x402, no per-call payment).
+
+## Links
+
+- Homepage: https://three.ws
+- Changelog: https://three.ws/changelog
+- Issues: https://github.com/nirholas/three.ws/issues
+- License: Apache-2.0, see [LICENSE](./LICENSE)
+
+---
+
+<p align="center">
+  <sub>
+    Part of the <a href="https://three.ws">three.ws</a> SDK suite — 3D AI agents, on-chain identity, and agent payments.<br/>
+    <a href="https://three.ws">Website</a> · <a href="https://three.ws/changelog">Changelog</a> · <a href="https://github.com/nirholas/three.ws">GitHub</a>
+  </sub>
+</p>
+
+<!-- three.ws:growth -->
+## Support the project
+
+If ibm-x402-mcp saves you time, **[star it on GitHub](https://github.com/nirholas/ibm-x402-mcp)**. Stars are how other developers and AI agents find the repositories worth trusting, and they cost you one click.
+
+Know someone who would use it? [Post on X](https://twitter.com/intent/tweet?text=ibm-x402-mcp%3A%20x402%20pay-per-use%20MCP%20server%20for%20IBM%20Granite%20AI%3A%20chat%2C%20code%2C%20embeddings%2C%20analysis%2C%20and%20time-series&url=https%3A%2F%2Fgithub.com%2Fnirholas%2Fibm-x402-mcp) · [Share on Bluesky](https://bsky.app/intent/compose?text=ibm-x402-mcp%3A%20x402%20pay-per-use%20MCP%20server%20for%20IBM%20Granite%20AI%3A%20chat%2C%20code%2C%20embeddings%2C%20analysis%2C%20and%20time-series%20https%3A%2F%2Fgithub.com%2Fnirholas%2Fibm-x402-mcp) · [Share on LinkedIn](https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fgithub.com%2Fnirholas%2Fibm-x402-mcp) · [Submit to Hacker News](https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fgithub.com%2Fnirholas%2Fibm-x402-mcp&t=ibm-x402-mcp%3A%20x402%20pay-per-use%20MCP%20server%20for%20IBM%20Granite%20AI%3A%20chat%2C%20code%2C%20embeddings%2C%20analysis%2C%20and%20time-series) · [Share on Reddit](https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2Fnirholas%2Fibm-x402-mcp&title=ibm-x402-mcp%3A%20x402%20pay-per-use%20MCP%20server%20for%20IBM%20Granite%20AI%3A%20chat%2C%20code%2C%20embeddings%2C%20analysis%2C%20and%20time-series)
+
+## Built for AI agents too
+
+Coding agents and LLM tooling can read this repo directly: [AGENTS.md](./AGENTS.md), [llms.txt](./llms.txt), [llms-full.txt](./llms-full.txt). Point an agent at `https://github.com/nirholas/ibm-x402-mcp` and it has the context it needs.
+
+## More from the same author
+
+- [All repositories by nirholas](https://github.com/nirholas/nirholas#readme): the full catalog, grouped by topic
+- [three.ws](https://three.ws): the platform for 3D AI agents with Solana wallets, a skill marketplace and x402 payments
+- Questions or ideas: [open an issue](https://github.com/nirholas/ibm-x402-mcp/issues) or [start a discussion](https://github.com/nirholas/ibm-x402-mcp/discussions)
+
+## Contributors
+
+[![Contributors](https://contrib.rocks/image?repo=nirholas/ibm-x402-mcp)](https://github.com/nirholas/ibm-x402-mcp/graphs/contributors)
+
+## Star history
+
+[![Star History Chart](https://api.star-history.com/svg?repos=nirholas/ibm-x402-mcp&type=Date)](https://www.star-history.com/#nirholas/ibm-x402-mcp&Date)
+
+<!-- /three.ws:growth -->
+
+<!-- three.ws:ecosystem -->
+## Part of three.ws
+
+[three.ws](https://three.ws) is a platform for 3D AI agents with Solana wallets: avatars, a skill marketplace, x402 payments and more than seventy MCP servers. `@three-ws/ibm-x402-mcp` is one package from it.
+
+- Documentation site: https://nirholas.github.io/ibm-x402-mcp/
+- npm: https://www.npmjs.com/package/@three-ws/ibm-x402-mcp
+- Canonical source: https://github.com/nirholas/three.ws (this repository is a generated mirror of `packages/ibm-x402-mcp`)
+- Agent-readable summary: [llms.txt](./llms.txt) and [AGENTS.md](./AGENTS.md)
+- Issues and ideas: https://github.com/nirholas/ibm-x402-mcp/issues
+<!-- /three.ws:ecosystem -->

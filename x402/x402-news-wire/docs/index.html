@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>x402-news-wire: pay-per-call global news search over GDELT for AI agents</title>
+<meta name="description" content="x402-news-wire is an x402-paid HTTP service for news search and new-article polling over GDELT. Agents pay $0.003 per query or $0.002 per pulse in USDC on Solana or Base.">
+<link rel="canonical" href="https://nirholas.github.io/x402-news-wire/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="x402-news-wire">
+<meta property="og:title" content="x402-news-wire: pay-per-call global news search over GDELT for AI agents">
+<meta property="og:description" content="x402-news-wire is an x402-paid HTTP service for news search and new-article polling over GDELT. Agents pay $0.003 per query or $0.002 per pulse in USDC on Solana or Base.">
+<meta property="og:url" content="https://nirholas.github.io/x402-news-wire/">
+<meta property="og:image" content="https://nirholas.github.io/x402-news-wire/og.svg">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="x402-news-wire: pay-per-call global news search over GDELT for AI agents">
+<meta name="twitter:description" content="x402-news-wire is an x402-paid HTTP service for news search and new-article polling over GDELT. Agents pay $0.003 per query or $0.002 per pulse in USDC on Solana or Base.">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "x402-news-wire", "description": "x402-news-wire is an x402-paid HTTP service for news search and new-article polling over GDELT. Agents pay $0.003 per query or $0.002 per pulse in USDC on Solana or Base.", "codeRepository": "https://github.com/nirholas/x402-news-wire", "url": "https://nirholas.github.io/x402-news-wire/", "programmingLanguage": "TypeScript", "license": "https://www.apache.org/licenses/LICENSE-2.0", "author": {"@type": "Person", "name": "nirholas", "url": "https://github.com/nirholas"}}</script>
+<style>
+  :root {
+    --accent: #0052ff;
+    --bg: #ffffff; --fg: #0b0d12; --muted: #5b6472;
+    --card: #f5f7fa; --border: #e3e7ee; --code-bg: #0e1116; --code-fg: #dbe2ea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b0d12; --fg: #e8ecf1; --muted: #98a2b3; --card: #141821; --border: #232a36; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 0 1.25rem; }
+  header { padding: 4.5rem 0 2.5rem; }
+  .badge { display: inline-block; font-size: .78rem; font-weight: 600; letter-spacing: .03em;
+    color: var(--accent); border: 1px solid var(--accent); border-radius: 999px;
+    padding: .15rem .7rem; margin-bottom: 1rem; }
+  h1 { font-size: 2.4rem; margin: 0 0 .5rem; letter-spacing: -.02em; }
+  .tagline { font-size: 1.15rem; color: var(--muted); max-width: 42rem; }
+  .cta { margin: 1.5rem 0; display: flex; gap: .75rem; flex-wrap: wrap; }
+  .btn { text-decoration: none; font-weight: 600; padding: .6rem 1.1rem; border-radius: 8px; font-size: .95rem; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-ghost { color: var(--accent); border: 1px solid var(--border); }
+  section { padding: 1.25rem 0; }
+  h2 { font-size: 1.35rem; margin: 1.2rem 0 .8rem; letter-spacing: -.01em; }
+  pre { background: var(--code-bg); color: var(--code-fg); padding: 1rem 1.2rem; border-radius: 10px;
+    overflow-x: auto; font-size: .87rem; line-height: 1.55; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  p > code, li > code, td > code { background: var(--card); border: 1px solid var(--border);
+    border-radius: 5px; padding: .08em .35em; font-size: .88em; }
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; }
+  th, td { text-align: left; padding: .55rem .8rem; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: .82rem; text-transform: uppercase; letter-spacing: .05em; }
+  .price { color: var(--accent); font-weight: 700; white-space: nowrap; }
+  .rails { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1rem 0; }
+  .rail { flex: 1 1 260px; background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: .9rem 1.1rem; }
+  .rail h3 { margin: 0 0 .3rem; font-size: 1rem; color: var(--accent); }
+  .rail .addr { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .75rem; word-break: break-all; color: var(--muted); }
+  svg.flow { width: 100%; height: auto; max-width: 100%; display: block; margin: 1rem 0; }
+  svg.flow text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  footer { border-top: 1px solid var(--border); margin-top: 3rem; padding: 2rem 0;
+    color: var(--muted); font-size: .9rem; }
+  footer a, section a, header a.inline { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  ul.links { padding-left: 1.2rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="badge">x402 · USDC on Base or Solana</span>
+    <h1>x402-news-wire</h1>
+    <p class="tagline">Global news search over GDELT. An agent sends a query, pays $0.003 in USDC, and gets matching articles plus a coverage-volume timeline back in the same response. The $0.002 pulse route returns only what is new since your last cursor. No API key, no account, no subscription.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://github.com/nirholas/x402-news-wire">GitHub</a>
+      <a class="btn btn-ghost" href="tutorial.md">Tutorial</a>
+      <a class="btn btn-ghost" href="api.md">API reference</a>
+      <a class="btn btn-ghost" href="agents.md">For AI agents</a>
+    </div>
+    <pre><code>git clone https://github.com/nirholas/x402-news-wire
+cd x402-news-wire &amp;&amp; npm install
+npm run dev</code></pre>
+  </header>
+
+  <section>
+    <h2>Pricing</h2>
+    <div class="tablewrap">
+    <table>
+      <tr><th>Route</th><th>Price</th><th>Returns</th></tr>
+      <tr><td><code>GET /query</code></td><td class="price">$0.003</td>
+        <td>Matching articles (title, URL, domain, language, source country, seen date) and a coverage-volume timeline over the timespan</td></tr>
+      <tr><td><code>GET /pulse</code></td><td class="price">$0.002</td>
+        <td>New articles since the caller's cursor, a `nextCursor` for the following poll, and a `truncated` flag</td></tr>
+      <tr><td><code>GET /</code>, <code>GET /health</code>, <code>GET /.well-known/x402</code></td>
+        <td class="price">free</td><td>Service info, liveness, discovery manifest</td></tr>
+    </table>
+    </div>
+    <p>Every paid route returns the purchased artifact <strong>in the 200 response body</strong>.</p>
+  </section>
+
+  <section>
+    <h2>Two rails, one price</h2>
+    <p>The 402 challenge advertises both. Your client picks whichever it can sign. Defaults differ: Base is the <code>base-sepolia</code> testnet, but Solana is <strong>mainnet</strong> unless <code>SOLANA_NETWORK=devnet</code>, so a Solana payment to an unmodified server is real USDC. The data is live GDELT, no key.</p>
+    <div class="rails">
+      <div class="rail">
+        <h3>USDC on Base</h3>
+        <div>network <code>base-sepolia</code> · <code>base</code> on mainnet</div>
+        <div class="addr">0x40252CFDF8B20Ed757D61ff157719F33Ec332402</div>
+      </div>
+      <div class="rail">
+        <h3>USDC on Solana</h3>
+        <div>network <code>solana</code> · <code>solana-devnet</code> on devnet</div>
+        <div class="addr">WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>How a paid call works</h2>
+    <svg class="flow" viewBox="0 0 720 132" role="img" aria-label="Flow: request returns 402, client signs a payment on either rail, facilitator settles, server returns 200 with the artifact">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#5b6472"/>
+        </marker>
+      </defs>
+      <g fill="none" stroke="#5b6472" stroke-width="1.5" marker-end="url(#ar)">
+        <line x1="152" y1="46" x2="182" y2="46"/>
+        <line x1="330" y1="46" x2="360" y2="46"/>
+        <line x1="508" y1="46" x2="538" y2="46"/>
+      </g>
+      <g>
+        <rect x="4" y="18" width="148" height="56" rx="9" fill="#f5f7fa" stroke="#e3e7ee"/>
+        <rect x="182" y="18" width="148" height="56" rx="9" fill="#f5f7fa" stroke="#e3e7ee"/>
+        <rect x="360" y="18" width="148" height="56" rx="9" fill="#f5f7fa" stroke="#e3e7ee"/>
+        <rect x="538" y="18" width="178" height="56" rx="9" fill="#f5f7fa" stroke="#e3e7ee"/>
+      </g>
+      <g font-size="13" font-weight="700" fill="#0052ff" text-anchor="middle">
+        <text x="78" y="40">1 · 402</text>
+        <text x="256" y="40">2 · Sign</text>
+        <text x="434" y="40">3 · Settle</text>
+        <text x="627" y="40">4 · 200</text>
+      </g>
+      <g font-size="11" fill="#5b6472" text-anchor="middle">
+        <text x="78" y="58">Server quotes both rails</text>
+        <text x="256" y="58">Client signs Base or Solana</text>
+        <text x="434" y="58">Facilitator verifies on-chain</text>
+        <text x="627" y="58">Artifact in the body + receipt</text>
+      </g>
+    </svg>
+  </section>
+
+  <section>
+    <h2>Quickstart (agent side)</h2>
+    <pre><code>import { wrapFetchWithPayment, createSigner } from "x402-fetch";
+
+const signer = await createSigner("base-sepolia", process.env.PRIVATE_KEY!);
+const payFetch = wrapFetchWithPayment(fetch, signer);
+
+const res = await payFetch(
+  "http://localhost:4022/query?q=semiconductor%20export%20controls&amp;timespan=3d&amp;maxRecords=25"
+);
+const artifact = await res.json(); // purchased artifact, in-response</code></pre>
+  </section>
+
+  <section>
+    <h2>Links</h2>
+    <ul class="links">
+      <li><a href="https://github.com/nirholas/x402-news-wire">Source on GitHub</a></li>
+      <li><a href="tutorial.md">Full tutorial</a> · <a href="api.md">API reference</a> · <a href="agents.md">For AI agents</a></li>
+      <li><a href="https://github.com/nirholas/x402-news-wire/blob/main/skill.md">skill.md</a>: the agent-facing skill file</li>
+      <li><a href="https://github.com/nirholas/x402-news-wire/blob/main/public/.well-known/x402">/.well-known/x402</a>: discovery manifest (also served live by the app)</li>
+      <li><a href="https://github.com/nirholas/x402-news-wire/blob/main/openapi.json">openapi.json</a>: OpenAPI 3.1</li>
+      <li><a href="https://x402.org">x402 protocol</a> · <a href="https://x402scan.com">x402scan</a></li>
+    </ul>
+  </section>
+
+  <footer>
+    Apache-2.0 · Part of the <a href="https://github.com/nirholas/x402-suite">x402 Suite</a> ·
+    Built by <a href="https://github.com/nirholas">nirholas</a> ·
+    <a href="mailto:nichxbt@gmail.com">nichxbt@gmail.com</a>
+  </footer>
+</div>
+</body>
+</html>

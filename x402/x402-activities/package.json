@@ -1,0 +1,68 @@
+{
+  "name": "x402-activities",
+  "version": "0.1.0",
+  "description": "Self-hosted tours and activities search over the Amadeus API, paid per query in USDC on Solana or Base over x402. Fixture data when no Amadeus keys are set.",
+  "license": "Apache-2.0",
+  "author": "nirholas <nichxbt@gmail.com>",
+  "type": "module",
+  "main": "dist/server.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nirholas/x402-activities"
+  },
+  "homepage": "https://nirholas.github.io/x402-activities/",
+  "bugs": {
+    "url": "https://github.com/nirholas/x402-activities/issues",
+    "email": "nichxbt@gmail.com"
+  },
+  "keywords": [
+    "x402",
+    "http-402",
+    "micropayments",
+    "usdc",
+    "solana",
+    "base",
+    "ai-agents",
+    "agentic-commerce",
+    "amadeus",
+    "tours",
+    "activities",
+    "travel",
+    "express",
+    "typescript",
+    "claude-code-plugin"
+  ],
+  "scripts": {
+    "dev": "tsx src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "client": "tsx examples/agent-client.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "x402": "^1.2.0",
+    "x402-express": "^1.2.0"
+  },
+  "optionalDependencies": {
+    "@three-ws/x402-payment-modal": "^1.2.0",
+    "@solana/web3.js": "^3.2.1",
+    "@solana/spl-token": "^0.4.9"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.19.2",
+    "typescript": "^7.0.2",
+    "viem": "^2.21.55",
+    "x402-fetch": "^1.2.0"
+  },
+  "engines": {
+    "node": "^22.20.0 || >=24.5.0"
+  },
+  "overrides": {
+    "ws@>=8.0.0 <8.23.0": "^8.23.1",
+    "ws@>=7.0.0 <7.5.14": "^7.5.14"
+  }
+}

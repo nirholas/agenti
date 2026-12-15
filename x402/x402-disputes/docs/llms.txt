@@ -1,0 +1,20 @@
+# x402-disputes
+
+> x402-disputes is a TypeScript Express service that files disputes against settled payments as signed case records with SHA-256 evidence hashes, serves signed status snapshots and signed rulings with refund instructions, and charges $0.01 to file and $0.001 per poll in USDC over x402.
+
+It never stores evidence content and never moves money: a ruling carries a refund instruction only. The disputed payment is not verified on-chain. Default networks are base-sepolia and solana-devnet; the default x402.org facilitator cannot settle Base mainnet, so mainnet Base needs FACILITATOR_URL=https://facilitator.payai.network. Apache-2.0.
+
+## Docs
+
+- [Site](https://nirholas.github.io/x402-disputes/): overview, pricing and quick start
+- [Tutorial](https://nirholas.github.io/x402-disputes/tutorial.md): Tutorial: x402-disputes
+- [API reference](https://nirholas.github.io/x402-disputes/api.md): API reference: x402-disputes
+- [For agents](https://nirholas.github.io/x402-disputes/agents.md): For AI agents: x402-disputes
+- [skill.md](https://github.com/nirholas/x402-disputes/blob/main/skill.md): agent-facing endpoints, prices and schemas
+- [openapi.json](https://github.com/nirholas/x402-disputes/blob/main/openapi.json): OpenAPI 3.1 including the 402 responses
+
+## Source
+
+- [Repository](https://github.com/nirholas/x402-disputes)
+- [README](https://github.com/nirholas/x402-disputes#readme)
+- [x402 Suite](https://github.com/nirholas/x402-suite): the catalog this service belongs to
