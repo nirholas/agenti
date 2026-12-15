@@ -1,0 +1,56 @@
+{
+  "name": "@agenti/chain",
+  "version": "0.1.0",
+  "type": "module",
+  "author": "nirholas",
+  "license": "Apache-2.0",
+  "description": "Agenti Chain launch kit: an Arbitrum AnyTrust L2 configured for agent micropayments, with the x402 contracts at their canonical addresses and a local Nitro devnet",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nirholas/agenti",
+    "directory": "packages/chain"
+  },
+  "homepage": "https://agenti.cash",
+  "bugs": {
+    "url": "https://github.com/nirholas/agenti/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts",
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "devnet": "node scripts/devnet.mjs",
+    "prove": "node scripts/prove-x402.mjs",
+    "launch:check": "node scripts/launch-check.mjs"
+  },
+  "dependencies": {
+    "@arbitrum/chain-sdk": "^0.28.0",
+    "viem": "^1.21.4"
+  },
+  "devDependencies": {
+    "@agenti/sdk": "workspace:*",
+    "@x402/core": "~2.34.0",
+    "@x402/evm": "~2.34.0",
+    "tsup": "^9.0.0",
+    "typescript": "^7.0.2",
+    "viem2": "npm:viem@^2.58.10"
+  }
+}
