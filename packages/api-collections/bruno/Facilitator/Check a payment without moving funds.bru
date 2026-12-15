@@ -1,7 +1,7 @@
 meta {
   name: Check a payment without moving funds
   type: http
-  seq: 2
+  seq: 3
 }
 
 post {
@@ -45,4 +45,8 @@ body:json {
 docs {
   Checks the signature, amount, recipient, asset, network and expiry. A valid payment is not yet
   a settled one: nothing has moved and the authorization can still be used once.
+
+  Takes `{ payment, requirements }` or the standard x402 body
+  `{ paymentPayload, paymentRequirements }`. With the standard body an invalid payment is answered
+  with 200 and `isValid: false`, as x402 clients expect.
 }

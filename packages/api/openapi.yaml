@@ -58,6 +58,19 @@ paths:
             text/plain:
               schema: { type: string, const: ok }
 
+  /supported:
+    get:
+      tags: [Facilitator]
+      operationId: supported
+      summary: Payment kinds this facilitator settles
+      description: The standard x402 discovery route. Without a settler key only `native` payments are listed.
+      responses:
+        '200':
+          description: Supported kinds, extensions and signer addresses
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Supported' }
+
   /verify:
     post:
       tags: [Facilitator]
@@ -66,6 +79,10 @@ paths:
       description: |
         Checks the signature, amount, recipient, asset, network and expiry. A valid payment is not yet
         a settled one: nothing has moved and the authorization can still be used once.
+
+        Takes `{ payment, requirements }` or the standard x402 body
+        `{ paymentPayload, paymentRequirements }`. With the standard body an invalid payment is answered
+        with 200 and `isValid: false`, as x402 clients expect.
       requestBody: { $ref: '#/components/requestBodies/Payment' }
       responses:
         '200':
@@ -73,7 +90,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VerifyResult' }
-              example: { valid: true }
+              example: { valid: true, isValid: true, payer: '0x209693Bc6afc0C5328bA36FaF03C514EF312287C' }
         '400':
           description: The payment is not valid, or a field is missing
           content:
@@ -89,7 +106,11 @@ paths:
       description: |
         On EVM chains this broadcasts the transfer from the facilitator's gas wallet, so the server
         needs `FACILITATOR_PRIVATE_KEY`. On Solana the payer has already sent the transfer, so this
-        checks it on chain and marks the signature as used.
+        checks it on chain and marks the signature as used. The same goes for payments in a chain's own
+        coin (scheme `native`).
+
+        Takes the same two body shapes as `/verify`. With the standard body a failed settlement is
+        answered with 200 and `success: false`.
       requestBody: { $ref: '#/components/requestBodies/Payment' }
       responses:
         '200':
@@ -388,14 +409,19 @@ components:
       content:
         application/json:
           schema:
-            type: object
-            required: [payment, requirements]
-            properties:
-              payment:
-                oneOf:
-                  - $ref: '#/components/schemas/EvmPayment'
-                  - $ref: '#/components/schemas/SolanaPayment'
-              requirements: { $ref: '#/components/schemas/PaymentRequirements' }
+            oneOf:
+              - type: object
+                required: [payment, requirements]
+                properties:
+                  payment: { $ref: '#/components/schemas/Payment' }
+                  requirements: { $ref: '#/components/schemas/PaymentRequirements' }
+              - type: object
+                required: [paymentPayload, paymentRequirements]
+                properties:
+                  paymentPayload:
+                    description: An x402 payload. In version 2 the scheme and network are inside `accepted`.
+                    type: object
+                  paymentRequirements: { $ref: '#/components/schemas/PaymentRequirements' }
           example:
             payment:
               x402Version: 2
@@ -445,12 +471,19 @@ components:
       type: object
       required: [asset, payTo, amount, network]
       properties:
-        scheme: { type: string, example: exact }
+        scheme: { type: string, enum: [exact, native], default: exact }
         network: { type: string, description: CAIP-2 id, example: 'eip155:8453' }
         asset: { type: string, description: Token contract or mint }
         payTo: { type: string }
         amount: { type: string, pattern: '^[0-9]+$' }
         extra: { type: object, description: 'The token''s EIP-712 name and version when they differ from USDC''s' }
+
+    Payment:
+      oneOf:
+        - $ref: '#/components/schemas/EvmPayment'
+        - $ref: '#/components/schemas/Permit2Payment'
+        - $ref: '#/components/schemas/SolanaPayment'
+        - $ref: '#/components/schemas/NativePayment'
 
     EvmPayment:
       type: object
@@ -491,20 +524,82 @@ components:
             signature: { type: string, description: Base58 transaction signature }
             payer: { type: string }
 
+    Permit2Payment:
+      type: object
+      description: A Permit2 authorization, for tokens without EIP-3009 such as USDT on most chains.
+      required: [x402Version, scheme, network, payload]
+      properties:
+        x402Version: { type: integer }
+        scheme: { type: string }
+        network: { type: string }
+        payload:
+          type: object
+          required: [signature, permit2Authorization]
+          properties:
+            signature: { type: string }
+            permit2Authorization: { type: object }
+        extensions: { type: object, description: Signed gas sponsoring data }
+
+    NativePayment:
+      type: object
+      description: |
+        A transfer of the chain's own coin that the payer has already sent, with a signature that ties
+        the transaction to this sale.
+      required: [x402Version, scheme, network, payload]
+      properties:
+        x402Version: { type: integer }
+        scheme: { type: string, const: native }
+        network: { type: string }
+        payload: { $ref: '#/components/schemas/NativeProof' }
+
+    NativeProof:
+      type: object
+      required: [transaction, payer, proof]
+      properties:
+        transaction: { type: string }
+        payer: { type: string }
+        proof: { type: string, description: 'The payer''s signature over the sale. Hex on EVM chains, base64 on Solana.' }
+
     VerifyResult:
       type: object
+      description: The fields below `error` repeat the answer under the names the x402 standard uses.
       required: [valid]
       properties:
         valid: { type: boolean }
         error: { type: string }
+        isValid: { type: boolean }
+        invalidReason: { type: string }
+        payer: { type: string }
 
     SettleResult:
       type: object
+      description: The fields below `error` repeat the answer under the names the x402 standard uses.
       required: [settled]
       properties:
         settled: { type: boolean }
         txHash: { type: string }
         error: { type: string }
+        success: { type: boolean }
+        transaction: { type: string, description: Empty when nothing settled }
+        network: { type: string }
+        errorReason: { type: string }
+        payer: { type: string }
+
+    Supported:
+      type: object
+      required: [kinds, extensions, signers]
+      properties:
+        kinds:
+          type: array
+          items:
+            type: object
+            required: [x402Version, scheme, network]
+            properties:
+              x402Version: { type: integer }
+              scheme: { type: string }
+              network: { type: string }
+        extensions: { type: array, items: { type: string } }
+        signers: { type: object, additionalProperties: { type: array, items: { type: string } } }
 
     FacilitatorHealth:
       type: object
@@ -538,7 +633,7 @@ components:
             properties:
               caip2: { type: string }
               eth: { type: string, description: Native coin of the chain }
-              usdc: { type: string }
+              usdc: { type: string, description: Absent on chains without native USDC }
               lowGas: { type: boolean, description: True below 0.001 of the native coin }
               error: { type: string }
 

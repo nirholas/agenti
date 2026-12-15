@@ -1,7 +1,7 @@
 meta {
   name: Verify a payment and make it final
   type: http
-  seq: 3
+  seq: 4
 }
 
 post {
@@ -45,5 +45,9 @@ body:json {
 docs {
   On EVM chains this broadcasts the transfer from the facilitator's gas wallet, so the server
   needs `FACILITATOR_PRIVATE_KEY`. On Solana the payer has already sent the transfer, so this
-  checks it on chain and marks the signature as used.
+  checks it on chain and marks the signature as used. The same goes for payments in a chain's own
+  coin (scheme `native`).
+
+  Takes the same two body shapes as `/verify`. With the standard body a failed settlement is
+  answered with 200 and `success: false`.
 }

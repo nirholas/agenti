@@ -62,6 +62,15 @@
           }
         },
         {
+          "name": "Payment kinds this facilitator settles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{facilitatorUrl}}/supported",
+            "description": "The standard x402 discovery route. Without a settler key only `native` payments are listed."
+          }
+        },
+        {
           "name": "Check a payment without moving funds",
           "request": {
             "method": "POST",
@@ -81,7 +90,7 @@
               }
             },
             "url": "{{facilitatorUrl}}/verify",
-            "description": "Checks the signature, amount, recipient, asset, network and expiry. A valid payment is not yet\na settled one: nothing has moved and the authorization can still be used once."
+            "description": "Checks the signature, amount, recipient, asset, network and expiry. A valid payment is not yet\na settled one: nothing has moved and the authorization can still be used once.\n\nTakes `{ payment, requirements }` or the standard x402 body\n`{ paymentPayload, paymentRequirements }`. With the standard body an invalid payment is answered\nwith 200 and `isValid: false`, as x402 clients expect."
           }
         },
         {
@@ -104,7 +113,7 @@
               }
             },
             "url": "{{facilitatorUrl}}/settle",
-            "description": "On EVM chains this broadcasts the transfer from the facilitator's gas wallet, so the server\nneeds `FACILITATOR_PRIVATE_KEY`. On Solana the payer has already sent the transfer, so this\nchecks it on chain and marks the signature as used."
+            "description": "On EVM chains this broadcasts the transfer from the facilitator's gas wallet, so the server\nneeds `FACILITATOR_PRIVATE_KEY`. On Solana the payer has already sent the transfer, so this\nchecks it on chain and marks the signature as used. The same goes for payments in a chain's own\ncoin (scheme `native`).\n\nTakes the same two body shapes as `/verify`. With the standard body a failed settlement is\nanswered with 200 and `success: false`."
           }
         },
         {
