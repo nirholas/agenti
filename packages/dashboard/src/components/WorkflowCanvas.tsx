@@ -135,12 +135,11 @@ export function WorkflowCanvas({ payCount, tradeCount, walletAddress }: Props) {
   ], [payCount, tradeCount, walletAddress])
 
   return (
-    <div style={{ width: '100%', height: '100%', background: '#000' }}>
+    <div style={{ width: '100%', height: '100%', background: '#000', colorScheme: 'dark' }}>
       <ReactFlow
         nodes={nodes} edges={edges}
         nodeTypes={nodeTypes}
         fitView fitViewOptions={{ padding: 0.15 }}
-        colorMode="dark"
         nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}
         proOptions={{ hideAttribution: true }}
       >
