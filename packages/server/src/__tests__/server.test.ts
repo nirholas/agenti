@@ -30,9 +30,16 @@ beforeEach(() => { calls = []; accept = true })
 
 const address = '0x1111111111111111111111111111111111111111'
 const make = (over: Partial<ServerOptions> = {}): PaidServer => createPaidServer({ title: 'Test', address, network: 'eip155:84532', facilitatorUrl, ...over })
-const payment = Buffer.from(JSON.stringify({ x402Version: 1, scheme: 'exact', network: 'base-sepolia', payload: { signature: '0x01', authorization: { from: address, to: address, value: '10000', validAfter: '0', validBefore: '9999999999', nonce: `0x${'00'.repeat(32)}` } } })).toString('base64')
-const post = (server: PaidServer, path: string, body: unknown, pay = true) =>
-  server.app.request(path, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { 'content-type': 'application/json', ...(pay ? { 'x-payment': payment } : {}) } })
+let nonce = 0
+/** A fresh x402 v2 payment for `amount` of USDC on Base Sepolia. The facilitator is fake, so the signature is not checked. */
+const payment = (amount: string) => {
+  nonce += 1
+  const accepted = { scheme: 'exact', network: 'eip155:84532', amount, asset: '0x036CbD53842c5426634e7929541eC2318f3dCF7e', payTo: address, maxTimeoutSeconds: 60, extra: { name: 'USDC', version: '2' } }
+  const authorization = { from: address, to: address, value: amount, validAfter: '0', validBefore: String(Math.floor(Date.now() / 1000) + 60), nonce: `0x${nonce.toString(16).padStart(64, '0')}` }
+  return Buffer.from(JSON.stringify({ x402Version: 2, accepted, payload: { signature: `0x${'01'.repeat(65)}`, authorization } })).toString('base64')
+}
+const post = (server: PaidServer, path: string, body: unknown, amount: string | false = '10000') =>
+  server.app.request(path, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { 'content-type': 'application/json', ...(amount ? { 'payment-signature': payment(amount) } : {}) } })
 
 describe('a paid function', () => {
   const input = z.object({ city: z.string().min(2) })
@@ -47,7 +54,8 @@ describe('a paid function', () => {
     const ok = await post(server, '/forecast', { city: 'Oslo' })
     expect(ok.status).toBe(200)
     expect(await ok.json()).toEqual({ city: 'Oslo', big: '5' })
-    expect(ok.headers.get('x-payment-response')).toBeTruthy()
+    expect(ok.headers.get('payment-response')).toBeTruthy()
+    expect(ok.headers.get('x-payment-response')).toBe(ok.headers.get('payment-response'))
     expect(seen).toMatchObject([{ transaction: '0xfeed' }])
     expect(calls).toEqual(['/verify', '/settle'])
     // Still an ordinary function in the same process.
@@ -86,9 +94,9 @@ describe('a paid function', () => {
     const server = make({ maxBodyBytes: 50 })
     server.paid({ amount: '1', method: 'GET', name: 'square', input: z.object({ n: z.coerce.number().int() }) }, ({ n }) => n * n)
     server.paid({ amount: '1', name: 'big', input: z.unknown() }, () => 1)
-    const res = await server.app.request('/square?n=7', { headers: { 'x-payment': payment } })
+    const res = await server.app.request('/square?n=7', { headers: { 'payment-signature': payment('1') } })
     expect(await res.json()).toBe(49)
-    expect((await post(server, '/big', { a: 'x'.repeat(100) })).status).toBe(413)
+    expect((await post(server, '/big', { a: 'x'.repeat(100) }, '1')).status).toBe(413)
   })
 })
 
@@ -102,7 +110,7 @@ describe('the decorator', () => {
     // Applied the way a compiled `@paid({...})` is: the method plus its context.
     paid({ amount: '500', input: z.object({ text: z.string() }), description: 'Shouts' })(Api.prototype.shout, { kind: 'method', name: 'shout' } as ClassMethodDecoratorContext)
     const server = make().mount(new Api())
-    expect(await (await post(server, '/shout', { text: 'hi' })).json()).toBe('HI!')
+    expect(await (await post(server, '/shout', { text: 'hi' }, '500')).json()).toBe('HI!')
     expect((await post(server, '/free', {})).status).toBe(404)
     expect(() => make().mount({})).toThrow(/No method/)
   })

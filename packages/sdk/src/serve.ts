@@ -5,20 +5,26 @@
  *   withPayment(handler, { amount, token, network, address })
  *
  * The wrapper:
- *   1. Checks for a payment header (PAYMENT-SIGNATURE for v2, X-Payment for v1).
- *   2. If absent, returns a 402 with the payment requirements JSON so the caller
- *      knows exactly what to pay and where.
- *   3. If present, decodes and verifies the EIP-3009 signature by forwarding to
- *      the x402 facilitator (https://x402.org/facilitator by default).
- *   4. Settles the payment on-chain through the same facilitator, and only then
- *      calls the wrapped handler. A handler never runs for a payment that did
- *      not settle, so non-reversible work is not delivered unpaid.
- *   5. Echoes the settle receipt back on the X-PAYMENT-RESPONSE header.
+ *   1. Checks for a payment header (PAYMENT-SIGNATURE; X-Payment is read too, but
+ *      only x402 v2 payloads are accepted).
+ *   2. If absent, returns a 402 with the payment requirements on the
+ *      PAYMENT-REQUIRED header (and in the body) so the caller knows exactly
+ *      what to pay and where.
+ *   3. If present, requires `accepted` to repeat one offered option exactly and
+ *      validBefore to be within maxTimeoutSeconds, claims the authorization so
+ *      concurrent copies of it are refused, and verifies it with the
+ *      facilitator (https://x402.org/facilitator by default, testnets only).
+ *   4. Settles the payment through the same facilitator, and only then calls
+ *      the wrapped handler. A handler never runs for a payment that did not
+ *      settle, so non-reversible work is not delivered unpaid. This is the
+ *      x402 `upfront` order: the buyer is charged even if the handler fails.
+ *   5. Echoes the settle receipt on PAYMENT-RESPONSE (and X-PAYMENT-RESPONSE
+ *      for v1 clients). A failed settlement is a 402 whose PAYMENT-RESPONSE
+ *      says `success: false`.
  *
  * Verification alone is not payment: it proves a signature is good but moves no
- * funds and consumes no nonce, which leaves the authorization replayable. Set
- * `mode: 'verify'` to opt an endpoint back into that soft gate when the work it
- * does is free to repeat.
+ * funds and consumes no nonce. Set `mode: 'verify'` to opt an endpoint back into
+ * that soft gate when the work it does is free to repeat.
  *
  * Supports Express (Request/Response/NextFunction), Hono (Context), and
  * Next.js App Router (NextRequest → NextResponse) handler signatures.
@@ -77,8 +83,9 @@ export interface PaymentConfig {
    */
   facilitatorUrl?: string
   /**
-   * Maximum seconds the signed authorization is valid.
-   * Defaults to 300 (5 minutes).
+   * Maximum seconds the signed authorization is valid. A payment whose
+   * `validBefore` lies further out than this (plus 30 s of clock slack) is
+   * refused. Defaults to 60, the x402 reference value.
    */
   maxTimeoutSeconds?: number
   /** Human-readable description of what the user is paying for. */
@@ -92,9 +99,9 @@ export interface PaymentConfig {
    *   real payment buying every later request. Use this for anything that
    *   delivers real work.
    * - `'verify'`: verify only, then run the handler. No funds move and the
-   *   authorization stays replayable, so only choose this for a soft gate in
-   *   front of work that is cheap and safe to repeat, and settle it yourself
-   *   later.
+   *   authorization stays unspent on chain, so only choose this for a soft gate
+   *   in front of work that is cheap and safe to repeat, and settle it yourself
+   *   later. This process still accepts each authorization once.
    */
   mode?: PaymentGateMode
   /**
@@ -135,6 +142,9 @@ const DEFAULT_USDC_BASE = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
 const defaultReplayStore = new MemoryReplayStore()
 const DEFAULT_USDC_NAME = 'USD Coin'
 const DEFAULT_USDC_VERSION = '2'
+const DEFAULT_MAX_TIMEOUT_SECONDS = 60
+/** Clock difference tolerated between buyer and seller when checking validBefore. */
+const CLOCK_SLACK_SECONDS = 30
 
 /**
  * Solana clusters this gate can price in.
@@ -158,6 +168,8 @@ const SOLANA_NETWORKS: ReadonlyArray<{ caip2: string; usdc: string; aliases: str
 
 /** The header the x402 v2 Solana flow reads its requirements from. */
 const HEADER_PAYMENT_REQUIRED = 'PAYMENT-REQUIRED'
+/** The header the settle receipt travels on in x402 v2. */
+const HEADER_PAYMENT_RESPONSE = 'PAYMENT-RESPONSE'
 
 function solanaNetwork(network: string): { caip2: string; usdc: string } | undefined {
   const wanted = network.toLowerCase()
@@ -288,7 +300,7 @@ function encodeBase64Json(value: unknown): string {
  * or the facilitator will reject the payload as mismatched.
  */
 function buildRequirements(config: PaymentConfig): Record<string, unknown> {
-  const { amount, address, maxTimeoutSeconds = 300 } = config
+  const { amount, address, maxTimeoutSeconds = DEFAULT_MAX_TIMEOUT_SECONDS } = config
   const network = networkFor(config)
 
   const asset = assetFor(config)
@@ -456,7 +468,7 @@ async function settleWithFacilitator(
 /** A gate that let the request through, with the receipt to echo to the caller. */
 interface GateAllowed {
   ok: true
-  /** Base64 x402 settle receipt for the X-PAYMENT-RESPONSE header, when settled. */
+  /** Base64 x402 settle receipt for the PAYMENT-RESPONSE header, when settled. */
   paymentResponse?: string
 }
 
@@ -465,6 +477,8 @@ interface GateRejected {
   ok: false
   status: number
   body: Record<string, unknown>
+  /** PAYMENT-REQUIRED, and PAYMENT-RESPONSE when a settlement failed (transports-v2/http.md). */
+  headers: Record<string, string>
 }
 
 type GateResult = GateAllowed | GateRejected
@@ -519,8 +533,59 @@ function chooseOption(payload: Record<string, unknown>, config: PaymentConfig): 
   )
 }
 
+/** One in-flight or spent EVM authorization: `${from}:${nonce}`, until it expires. */
+const claimedAuthorizations = new Map<string, number>()
+const MAX_CLAIMS = 100_000
+
+/**
+ * Claims an EIP-3009 authorization for this request. Returns false when another
+ * request is already using it or it already bought a response, so one payment
+ * buys one response even when it arrives several times at once (the facilitator
+ * and the chain would refuse the second settlement, but not before both
+ * requests had been verified). Expired claims are dropped as new ones arrive.
+ */
+function claimAuthorization(key: string, expiresAt: number): boolean {
+  const now = Date.now() / 1000
+  const held = claimedAuthorizations.get(key)
+  if (held !== undefined && held > now) return false
+  if (claimedAuthorizations.size >= MAX_CLAIMS) {
+    for (const [k, until] of claimedAuthorizations) if (until <= now) claimedAuthorizations.delete(k)
+  }
+  claimedAuthorizations.set(key, expiresAt)
+  return true
+}
+
+/** The EIP-3009 authorization in an EVM `exact` payload, when there is one. */
+function authorizationOf(payload: Record<string, unknown>): { from: string; nonce: string; validBefore: string } | undefined {
+  const inner = payload.payload as { authorization?: { from?: unknown; nonce?: unknown; validBefore?: unknown } } | undefined
+  const a = inner?.authorization
+  if (!a || typeof a.from !== 'string' || typeof a.nonce !== 'string' || typeof a.validBefore !== 'string') return undefined
+  return { from: a.from, nonce: a.nonce, validBefore: a.validBefore }
+}
+
+const sameText = (a: unknown, b: unknown, caseInsensitive: boolean): boolean =>
+  typeof a === 'string' && typeof b === 'string' && (caseInsensitive ? a.toLowerCase() === b.toLowerCase() : a === b)
+
+/**
+ * Does the client's `accepted` echo exactly these terms? The client picks which
+ * offer it pays, never what the offer says (x402 v2 §5.2): a payment made out
+ * for a lower amount, another payee, asset or network is not a payment for this
+ * resource, whatever the facilitator later makes of it.
+ */
+function acceptedMatches(accepted: unknown, requirements: Record<string, unknown>): boolean {
+  if (typeof accepted !== 'object' || accepted === null) return false
+  const a = accepted as Record<string, unknown>
+  const network = typeof a.network === 'string' ? findChain(a.network)?.caip2 ?? solanaNetwork(a.network)?.caip2 ?? a.network : undefined
+  const evm = typeof requirements.network === 'string' && requirements.network.startsWith('eip155:')
+  return a.scheme === requirements.scheme
+    && network === requirements.network
+    && a.amount === requirements.amount
+    && sameText(a.asset, requirements.asset, evm)
+    && sameText(a.payTo, requirements.payTo, evm)
+}
+
 /** Checks, and unless soft-gated spends, a native coin payment against the chain. */
-async function runNativeGate(payload: Record<string, unknown>, config: PaymentConfig): Promise<GateResult> {
+async function runNativeGate(payload: Record<string, unknown>, config: PaymentConfig, reject: Reject): Promise<GateResult> {
   const terms = { network: networkFor(config), payTo: config.address, amount: config.amount }
   const proof = payload.payload as NativeProof
   const options: NativeVerifyOptions & { replay: ReplayStore } = {
@@ -532,9 +597,9 @@ async function runNativeGate(payload: Record<string, unknown>, config: PaymentCo
   try {
     verdict = config.mode === 'verify' ? await verifyNativePayment(proof, terms, options) : await settleNativePayment(proof, terms, options)
   } catch (err) {
-    return { ok: false, status: 502, body: { error: 'Chain error', message: err instanceof Error ? err.message : String(err) } }
+    return reject(502, { error: 'Chain error', message: err instanceof Error ? err.message : String(err) })
   }
-  if (!verdict.valid) return { ok: false, status: 402, body: { error: verdict.error } }
+  if (!verdict.valid) return reject(402, { error: verdict.error })
   if (config.mode === 'verify') return { ok: true }
   return {
     ok: true,
@@ -542,73 +607,103 @@ async function runNativeGate(payload: Record<string, unknown>, config: PaymentCo
   }
 }
 
+type Reject = (status: number, body: Record<string, unknown>, settlement?: Record<string, unknown>) => GateRejected
+
 async function runPaymentGate(
   rawHeader: string,
   gateConfig: PaymentConfig,
   facilitatorUrl: string,
+  url: string,
 ): Promise<GateResult> {
+  // Every refusal carries the terms again, so the client can pay without
+  // another round trip, and a failed settlement says so in PAYMENT-RESPONSE.
+  const reject: Reject = (status, body, settlement) => {
+    const headers: Record<string, string> = {
+      [HEADER_PAYMENT_REQUIRED]: encodeBase64Json({ ...buildPaymentRequired(url, gateConfig), ...(typeof body.error === 'string' ? { error: body.error } : {}) }),
+    }
+    if (settlement) headers[HEADER_PAYMENT_RESPONSE] = encodeBase64Json(settlement)
+    return { ok: false, status, body, headers }
+  }
+
   const decoded = decodePaymentHeader(rawHeader)
-  if (!decoded) {
-    return { ok: false, status: 402, body: { error: 'Invalid payment header encoding' } }
+  if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded)) {
+    return reject(400, { error: 'invalid_payload', message: 'The payment header is not base64-encoded JSON' })
+  }
+  // This gate speaks x402 v2 only and advertises nothing else.
+  if (decoded.x402Version !== 2) {
+    return reject(402, { error: 'invalid_x402_version', message: `x402Version ${JSON.stringify(decoded.x402Version)} is not supported; send a v2 PAYMENT-SIGNATURE` })
   }
 
   const payload = normalizePaymentPayload(decoded)
   const config = chooseOption(payload, gateConfig)
   const requirements = buildRequirements(config)
+  if (!acceptedMatches(decoded.accepted, requirements)) {
+    return reject(402, { error: 'No matching payment requirements', message: 'accepted must repeat one of the offered payment options exactly' })
+  }
 
-  if (requirements.scheme === NATIVE_SCHEME) {
-    if (payload.scheme !== NATIVE_SCHEME) {
-      return { ok: false, status: 402, body: { error: `This resource is paid with the ${NATIVE_SCHEME} scheme` } }
+  if (requirements.scheme === NATIVE_SCHEME && !config.facilitatorUrl) return runNativeGate(payload, config, reject)
+
+  const authorization = authorizationOf(payload)
+  let claim: string | undefined
+  if (authorization) {
+    const maxTimeout = Number(requirements.maxTimeoutSeconds)
+    const validBefore = Number(authorization.validBefore)
+    if (!Number.isFinite(validBefore) || validBefore > Date.now() / 1000 + maxTimeout + CLOCK_SLACK_SECONDS) {
+      return reject(402, { error: 'invalid_exact_evm_payload_authorization_valid_before', message: `validBefore may be at most ${maxTimeout} s away` })
     }
-    if (!config.facilitatorUrl) return runNativeGate(payload, config)
+    claim = `${String(requirements.network)}:${authorization.from.toLowerCase()}:${authorization.nonce.toLowerCase()}`
+    if (!claimAuthorization(claim, validBefore + CLOCK_SLACK_SECONDS)) {
+      return reject(402, { error: 'invalid_exact_evm_nonce_already_used', message: 'This payment is already being used or has already bought a response' })
+    }
+  }
+  /** Gives the authorization back when nothing was spent, so the buyer can retry it. */
+  const release = (): void => {
+    if (claim) claimedAuthorizations.delete(claim)
   }
 
   let verified: { isValid: boolean; invalidReason?: string; invalidMessage?: string }
   try {
     verified = await verifyWithFacilitator(payload, requirements, facilitatorUrl)
   } catch (err) {
-    return {
-      ok: false,
-      status: 502,
-      body: {
-        error: 'Facilitator error',
-        message: err instanceof Error ? err.message : String(err),
-      },
-    }
+    release()
+    return reject(502, { error: 'Facilitator error', message: err instanceof Error ? err.message : String(err) })
   }
 
   if (!verified.isValid) {
+    release()
     const body: Record<string, unknown> = { error: verified.invalidReason ?? 'Payment invalid' }
     if (verified.invalidMessage !== undefined) body.message = verified.invalidMessage
-    return { ok: false, status: 402, body }
+    return reject(402, body)
   }
 
-  // Soft gate: the endpoint explicitly accepted replayable, unsettled payments.
+  // Soft gate: the endpoint explicitly accepted unsettled payments. The claim
+  // stays, so the same authorization still buys only one response here.
   if (config.mode === 'verify') return { ok: true }
 
   let settled: Awaited<ReturnType<typeof settleWithFacilitator>>
   try {
     settled = await settleWithFacilitator(payload, requirements, facilitatorUrl)
   } catch (err) {
-    return {
-      ok: false,
-      status: 502,
-      body: {
-        error: 'Facilitator error',
-        message: err instanceof Error ? err.message : String(err),
-      },
-    }
+    // The facilitator may have broadcast before failing to answer: keep the
+    // claim so this authorization cannot be settled twice from here.
+    return reject(502, { error: 'Facilitator error', message: err instanceof Error ? err.message : String(err) })
   }
 
   if (!settled.success) {
-    return {
-      ok: false,
-      status: 402,
-      body: {
-        error: 'Payment settlement failed',
-        message: settled.errorReason ?? 'The facilitator could not settle this payment',
-      },
-    }
+    const pending = settled.errorReason === 'settlement_pending'
+    // A pending settlement may still land: hold the claim. Anything else moved nothing.
+    if (!pending) release()
+    return reject(402, {
+      error: pending ? 'settlement_pending' : 'Payment settlement failed',
+      message: settled.errorReason ?? 'The facilitator could not settle this payment',
+      ...(pending && settled.transaction ? { transaction: settled.transaction } : {}),
+    }, {
+      success: false,
+      errorReason: settled.errorReason ?? 'unexpected_settle_error',
+      transaction: settled.transaction ?? '',
+      network: settled.network ?? requirements.network,
+      ...(settled.payer ? { payer: settled.payer } : {}),
+    })
   }
 
   return {
@@ -616,10 +711,15 @@ async function runPaymentGate(
     paymentResponse: encodeBase64Json({
       success: true,
       transaction: settled.transaction ?? null,
-      network: settled.network ?? config.network ?? DEFAULT_NETWORK,
+      network: settled.network ?? requirements.network,
       payer: settled.payer ?? null,
     }),
   }
+}
+
+/** The settle receipt goes out under its v2 name and, for older clients, the v1 one. */
+function receiptHeaders(paymentResponse: string | undefined): Record<string, string> {
+  return paymentResponse ? { [HEADER_PAYMENT_RESPONSE]: paymentResponse, 'X-PAYMENT-RESPONSE': paymentResponse } : {}
 }
 
 // ---------------------------------------------------------------------------
@@ -688,13 +788,14 @@ export function withPaymentExpress(
       return
     }
 
-    const gate = await runPaymentGate(rawHeader, config, facilitatorUrl)
+    const gate = await runPaymentGate(rawHeader, config, facilitatorUrl, req.url)
     if (!gate.ok) {
+      for (const [name, value] of Object.entries(gate.headers)) res.setHeader(name, value)
       res.status(gate.status).json(gate.body)
       return
     }
 
-    if (gate.paymentResponse) res.setHeader('X-PAYMENT-RESPONSE', gate.paymentResponse)
+    for (const [name, value] of Object.entries(receiptHeaders(gate.paymentResponse))) res.setHeader(name, value)
 
     return handler(req, res, next)
   }
@@ -758,13 +859,14 @@ export function withPaymentHono(handler: HonoHandler, config: PaymentConfig): Ho
       return c.json(buildPaymentRequired(c.req.url, config), 402)
     }
 
-    const gate = await runPaymentGate(rawHeader, config, facilitatorUrl)
+    const gate = await runPaymentGate(rawHeader, config, facilitatorUrl, c.req.url)
     if (!gate.ok) {
+      if (typeof c.header === 'function') for (const [name, value] of Object.entries(gate.headers)) c.header(name, value)
       return c.json(gate.body, gate.status)
     }
 
-    if (gate.paymentResponse && typeof c.header === 'function') {
-      c.header('X-PAYMENT-RESPONSE', gate.paymentResponse)
+    if (typeof c.header === 'function') {
+      for (const [name, value] of Object.entries(receiptHeaders(gate.paymentResponse))) c.header(name, value)
     }
 
     return handler(c, next)
@@ -831,17 +933,17 @@ export function withPayment<T extends NextResLike = NextResLike>(
       }) as unknown as T
     }
 
-    const gate = await runPaymentGate(rawHeader, config, facilitatorUrl)
+    const gate = await runPaymentGate(rawHeader, config, facilitatorUrl, req.url)
     if (!gate.ok) {
       return new Response(JSON.stringify(gate.body), {
         status: gate.status,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...gate.headers },
       }) as unknown as T
     }
 
     const response = await handler(req)
-    if (gate.paymentResponse && response?.headers?.set) {
-      response.headers.set('X-PAYMENT-RESPONSE', gate.paymentResponse)
+    if (response?.headers?.set) {
+      for (const [name, value] of Object.entries(receiptHeaders(gate.paymentResponse))) response.headers.set(name, value)
     }
     return response
   }

@@ -7,8 +7,38 @@ const CONFIG = {
   facilitatorUrl: 'https://facilitator.test',
 }
 
-const PAYLOAD = { x402Version: 2, scheme: 'exact', payload: { signature: '0xdeadbeef' } }
-const HEADER = Buffer.from(JSON.stringify(PAYLOAD), 'utf-8').toString('base64')
+/** The one offer CONFIG makes: USDC on Base. */
+const ACCEPTED = {
+  scheme: 'exact',
+  network: 'eip155:8453',
+  amount: '100000',
+  payTo: CONFIG.address,
+  maxTimeoutSeconds: 60,
+  asset: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+  extra: { name: 'USD Coin', version: '2' },
+}
+const PAYLOAD = { x402Version: 2, accepted: ACCEPTED, payload: { signature: '0xdeadbeef' } }
+const encode = (value: unknown): string => Buffer.from(JSON.stringify(value), 'utf-8').toString('base64')
+const HEADER = encode(PAYLOAD)
+const decode = (value: string | undefined): Record<string, unknown> => JSON.parse(Buffer.from(String(value), 'base64').toString('utf-8'))
+
+let nonce = 0
+/** A v2 EVM payment with its own EIP-3009 authorization (the facilitator is mocked, so the signature is not checked here). */
+function evmPayment(over: { accepted?: Record<string, unknown>; validBefore?: number } = {}) {
+  nonce += 1
+  return encode({
+    x402Version: 2,
+    accepted: { ...ACCEPTED, ...over.accepted },
+    payload: {
+      signature: `0x${'11'.repeat(65)}`,
+      authorization: {
+        from: '0x2222222222222222222222222222222222222222', to: CONFIG.address, value: '100000', validAfter: '0',
+        validBefore: String(over.validBefore ?? Math.floor(Date.now() / 1000) + 60),
+        nonce: `0x${nonce.toString(16).padStart(64, '0')}`,
+      },
+    },
+  })
+}
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -110,10 +140,9 @@ describe('withPaymentExpress', () => {
       () => {},
     )
 
-    const receipt = JSON.parse(
-      Buffer.from(res.headers['X-PAYMENT-RESPONSE'] as string, 'base64').toString('utf-8'),
-    )
-    expect(receipt).toMatchObject({ success: true, transaction: '0xfeed' })
+    // x402 v2 clients read PAYMENT-RESPONSE; X-PAYMENT-RESPONSE stays for v1 ones.
+    expect(decode(res.headers['PAYMENT-RESPONSE'])).toMatchObject({ success: true, transaction: '0xfeed' })
+    expect(res.headers['X-PAYMENT-RESPONSE']).toBe(res.headers['PAYMENT-RESPONSE'])
   })
 
   it('does NOT run the handler when settlement fails after a valid verify', async () => {
@@ -136,6 +165,89 @@ describe('withPaymentExpress', () => {
     expect(handler).not.toHaveBeenCalled()
     expect(res.statusCode).toBe(402)
     expect(res.body).toMatchObject({ error: 'Payment settlement failed' })
+    // transports-v2/http.md: the failure is reported on PAYMENT-RESPONSE, and the terms come again.
+    expect(decode(res.headers['PAYMENT-RESPONSE'])).toMatchObject({ success: false, errorReason: 'insufficient_funds', transaction: '' })
+    expect(decode(res.headers['PAYMENT-REQUIRED'])).toMatchObject({ x402Version: 2, accepts: [ACCEPTED] })
+  })
+
+  it('refuses a payment whose accepted terms differ from the offer, without asking the facilitator', async () => {
+    const calls = mockFacilitator({})
+    const handler = vi.fn()
+    const gated = withPaymentExpress(handler, CONFIG)
+    for (const accepted of [
+      { amount: '99999' },
+      { payTo: '0x3333333333333333333333333333333333333333' },
+      { asset: '0x4444444444444444444444444444444444444444' },
+      { network: 'eip155:84532' },
+      { scheme: 'upto' },
+    ]) {
+      const res = expressRes()
+      await gated({ url: '/api/secret', method: 'GET', headers: { 'payment-signature': evmPayment({ accepted }) } }, res, () => {})
+      expect(res.statusCode, JSON.stringify(accepted)).toBe(402)
+      expect(res.body).toMatchObject({ error: 'No matching payment requirements' })
+    }
+    expect(calls).toEqual([])
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('refuses x402 version 1 and malformed headers', async () => {
+    const calls = mockFacilitator({})
+    const gated = withPaymentExpress(vi.fn(), CONFIG)
+    const v1 = expressRes()
+    await gated({ url: '/api/secret', method: 'GET', headers: { 'x-payment': encode({ x402Version: 1, scheme: 'exact', network: 'base', payload: {} }) } }, v1, () => {})
+    expect([v1.statusCode, (v1.body as { error: string }).error]).toEqual([402, 'invalid_x402_version'])
+    for (const header of ['%%%', encode('a string'), encode([])]) {
+      const res = expressRes()
+      await gated({ url: '/api/secret', method: 'GET', headers: { 'payment-signature': header } }, res, () => {})
+      expect(res.statusCode).toBe(400)
+    }
+    expect(calls).toEqual([])
+  })
+
+  it('refuses an authorization valid for longer than maxTimeoutSeconds', async () => {
+    const calls = mockFacilitator({})
+    const res = expressRes()
+    await withPaymentExpress(vi.fn(), CONFIG)({ url: '/api/secret', method: 'GET', headers: { 'payment-signature': evmPayment({ validBefore: Math.floor(Date.now() / 1000) + 7 * 86_400 }) } }, res, () => {})
+    expect(res.statusCode).toBe(402)
+    expect(calls).toEqual([])
+  })
+
+  it('lets one payment buy one response when it arrives several times at once', async () => {
+    const calls = mockFacilitator({})
+    const handler = vi.fn()
+    const gated = withPaymentExpress(handler, CONFIG)
+    const header = evmPayment()
+    const responses = await Promise.all([1, 2, 3, 4].map(async () => {
+      const res = expressRes()
+      await gated({ url: '/api/secret', method: 'GET', headers: { 'payment-signature': header } }, res, () => {})
+      return res
+    }))
+    expect(handler).toHaveBeenCalledOnce()
+    expect(responses.filter((r) => r.statusCode === 402)).toHaveLength(3)
+    expect(calls).toEqual(['verify', 'settle'])
+    // And again after it succeeded.
+    const replay = expressRes()
+    await gated({ url: '/api/secret', method: 'GET', headers: { 'payment-signature': header } }, replay, () => {})
+    expect(replay.statusCode).toBe(402)
+  })
+
+  it('lets a buyer retry a payment that moved nothing, but not one still pending', async () => {
+    const header = evmPayment()
+    const gated = withPaymentExpress(vi.fn(), CONFIG)
+    mockFacilitator({ verify: { isValid: false, invalidReason: 'insufficient_funds' } })
+    const refused = expressRes()
+    await gated({ url: '/api/secret', method: 'GET', headers: { 'payment-signature': header } }, refused, () => {})
+    expect(refused.statusCode).toBe(402)
+    mockFacilitator({ settle: { success: false, errorReason: 'settlement_pending', transaction: '0xpending', network: 'eip155:8453' } })
+    const pending = expressRes()
+    await gated({ url: '/api/secret', method: 'GET', headers: { 'payment-signature': header } }, pending, () => {})
+    expect(pending.statusCode).toBe(402)
+    expect(pending.body).toMatchObject({ error: 'settlement_pending', transaction: '0xpending' })
+    const calls = mockFacilitator({})
+    const again = expressRes()
+    await gated({ url: '/api/secret', method: 'GET', headers: { 'payment-signature': header } }, again, () => {})
+    expect(again.statusCode).toBe(402)
+    expect(calls).toEqual([])
   })
 
   it('normalizes the bundled facilitator { settled, txHash } shape', async () => {
@@ -151,10 +263,7 @@ describe('withPaymentExpress', () => {
     )
 
     expect(handler).toHaveBeenCalledOnce()
-    const receipt = JSON.parse(
-      Buffer.from(res.headers['X-PAYMENT-RESPONSE'] as string, 'base64').toString('utf-8'),
-    )
-    expect(receipt.transaction).toBe('0xbeef')
+    expect(decode(res.headers['PAYMENT-RESPONSE']).transaction).toBe('0xbeef')
   })
 
   it('does not run the handler when verification fails', async () => {
@@ -188,7 +297,7 @@ describe('withPaymentExpress', () => {
 
     expect(calls).toEqual(['verify'])
     expect(handler).toHaveBeenCalledOnce()
-    expect(res.headers['X-PAYMENT-RESPONSE']).toBeUndefined()
+    expect(res.headers['PAYMENT-RESPONSE']).toBeUndefined()
   })
 
   it('answers 502 without running the handler when the facilitator is unreachable', async () => {
@@ -259,7 +368,7 @@ describe('withPaymentHono', () => {
 
     expect(calls).toEqual(['verify', 'settle'])
     expect(handler).toHaveBeenCalledOnce()
-    expect(c.headers['X-PAYMENT-RESPONSE']).toBeTruthy()
+    expect(c.headers['PAYMENT-RESPONSE']).toBeTruthy()
   })
 })
 
@@ -300,7 +409,7 @@ describe('withPayment (Next.js App Router)', () => {
 
     expect(calls).toEqual(['verify', 'settle'])
     expect(handler).toHaveBeenCalledOnce()
-    expect(response.headers.get('X-PAYMENT-RESPONSE')).toBeTruthy()
+    expect(response.headers.get('PAYMENT-RESPONSE')).toBeTruthy()
   })
 })
 
@@ -462,7 +571,7 @@ describe('Solana gates', () => {
     const solanaPayload = {
       x402Version: 2,
       resource: 'https://example.test/api/secret',
-      accepted: { scheme: 'exact', network: SOLANA_CAIP2, asset: SOLANA_USDC },
+      accepted: { scheme: 'exact', network: SOLANA_CAIP2, asset: SOLANA_USDC, amount: '100000', payTo: SOLANA_CONFIG.address },
       payload: { signature: 'A'.repeat(88), payer: SOLANA_CONFIG.address },
     }
     const header = Buffer.from(JSON.stringify(solanaPayload), 'utf-8').toString('base64')

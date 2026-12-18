@@ -40,15 +40,16 @@ describe('paying a native price', () => {
   const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64')
   it('refuses a token payment offered against it', async () => {
     const { status, body } = await ask(config, encode({ x402Version: 2, accepted: { scheme: 'exact', network: 'eip155:8453' }, payload: {} }))
-    expect([status, body.error]).toEqual([402, 'This resource is paid with the native scheme'])
+    expect([status, body.error]).toEqual([402, 'No matching payment requirements'])
   })
   it('refuses a proof somebody else signed, and reports a dead RPC as 502', async () => {
     const payer = generateWallet()
     const terms = { network: 'base', payTo: address, amount: '1000' }
     const proof = await signNativeProof(payer, terms, `0x${'ab'.repeat(32)}`)
-    const { status } = await ask(config, encode({ x402Version: 2, accepted: { scheme: 'native', network: 'eip155:8453' }, payload: proof }))
+    const accepted = (await ask(config)).body.accepts[0]
+    const { status } = await ask(config, encode({ x402Version: 2, accepted, payload: proof }))
     expect(status).not.toBe(200)
     const stolen = { ...proof, payer: generateWallet().evm.address }
-    expect((await ask(config, encode({ x402Version: 2, accepted: { scheme: 'native', network: 'eip155:8453' }, payload: stolen }))).status).toBe(402)
+    expect((await ask(config, encode({ x402Version: 2, accepted, payload: stolen }))).status).toBe(402)
   })
 })
