@@ -39,11 +39,29 @@ function readBody(body: VerifyBody): { payment: PaymentPayload; requirements: Pa
 }
 
 function payerOf(payment: PaymentPayload): string | undefined {
-  const payload = payment.payload as { authorization?: { from?: string }; permit2Authorization?: { from?: string }; payer?: string }
-  return payload.authorization?.from ?? payload.permit2Authorization?.from ?? payload.payer
+  const payload = payment?.payload as { authorization?: { from?: string }; permit2Authorization?: { from?: string }; payer?: string } | undefined
+  const payer = payload?.authorization?.from ?? payload?.permit2Authorization?.from ?? payload?.payer
+  return typeof payer === 'string' ? payer : undefined
 }
 
-export function createFacilitator(config: FacilitatorConfig = {}): Hono {
+/** Reads a JSON body, or undefined when it is not JSON. */
+async function jsonBody(c: { req: { json<T>(): Promise<T> } }): Promise<VerifyBody | undefined> {
+  try {
+    const body = await c.req.json<unknown>()
+    return typeof body === 'object' && body !== null && !Array.isArray(body) ? (body as VerifyBody) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Requests are x402 v2: /supported advertises nothing else. */
+function versionOf(body: VerifyBody, payment: PaymentPayload): unknown {
+  return (body as { x402Version?: unknown }).x402Version ?? payment.x402Version
+}
+
+export function createFacilitator(userConfig: FacilitatorConfig = {}): Hono {
+  // Simulation is what checks the payer's balance and the chain's nonce state.
+  const config: FacilitatorConfig = { ...userConfig, simulate: userConfig.simulate ?? true }
   const app = new Hono()
 
   app.get('/health', (c) =>
@@ -58,44 +76,72 @@ export function createFacilitator(config: FacilitatorConfig = {}): Hono {
 
   app.get('/supported', (c) => {
     const signers = config.settlerPrivateKey ? { 'eip155:*': [privateKeyToAccount(config.settlerPrivateKey).address] } : {}
-    const evm = config.settlerPrivateKey ? CHAINS.map((chain) => ({ x402Version: 2, scheme: 'exact', network: chain.caip2 })) : []
+    const advertised = config.networks ? CHAINS.filter((chain) => config.networks!.includes(chain.caip2)) : CHAINS
+    const evm = config.settlerPrivateKey ? advertised.map((chain) => ({ x402Version: 2, scheme: 'exact', network: chain.caip2 })) : []
     // Native coins need no settler: the payer already sent the transfer.
     const native = [...CHAINS, ...SOLANA_NETWORKS].map((chain) => ({ x402Version: 2, scheme: 'native', network: chain.caip2 }))
     return c.json({ kinds: [...evm, ...native], extensions: supportedExtensions(config), signers })
   })
 
   app.post('/verify', async (c) => {
-    const body = readBody(await c.req.json<VerifyBody>())
-    if (!body) return c.json({ valid: false, error: 'Missing payment or requirements' }, 400)
-    const result = await verify(body.payment, body.requirements, {
-      facilitator: config,
-      ...(config.solana ? { solana: config.solana } : {}),
-    })
+    const raw = await jsonBody(c)
+    const body = raw && readBody(raw)
+    if (!raw || !body) return c.json({ valid: false, isValid: false, invalidReason: 'invalid_payload', error: 'Missing payment or requirements' }, 400)
     const payer = payerOf(body.payment)
+    const version = versionOf(raw, body.payment)
+    if (version !== 2) {
+      const error = `x402Version ${JSON.stringify(version)} is not supported`
+      return c.json({ valid: false, error, isValid: false, invalidReason: 'invalid_x402_version', invalidMessage: error, ...(payer ? { payer } : {}) }, body.standard ? 200 : 400)
+    }
+    let result
+    try {
+      result = await verify(body.payment, body.requirements, {
+        facilitator: config,
+        ...(config.solana ? { solana: config.solana } : {}),
+      })
+    } catch (err) {
+      result = { valid: false, reason: 'unexpected_verify_error', error: err instanceof Error ? err.message.split('\n')[0]! : String(err) }
+    }
     return c.json(
-      { ...result, isValid: result.valid, ...(result.error ? { invalidReason: result.error } : {}), ...(payer ? { payer } : {}) },
+      {
+        ...result,
+        isValid: result.valid,
+        ...(result.valid ? {} : { invalidReason: result.reason ?? result.error ?? 'invalid_payload', ...(result.error ? { invalidMessage: result.error } : {}) }),
+        ...(payer ? { payer } : {}),
+      },
       result.valid || body.standard ? 200 : 400,
     )
   })
 
   app.post('/settle', async (c) => {
-    const body = readBody(await c.req.json<VerifyBody>())
-    if (!body) return c.json({ settled: false, error: 'Missing payment or requirements' }, 400)
+    const raw = await jsonBody(c)
+    const body = raw && readBody(raw)
+    if (!raw || !body) return c.json({ settled: false, success: false, errorReason: 'invalid_payload', error: 'Missing payment or requirements', transaction: '', network: '' }, 400)
+    const payer = payerOf(body.payment)
+    const network = String(body.requirements.network ?? '')
+    const version = versionOf(raw, body.payment)
+    if (version !== 2) {
+      return c.json({ settled: false, success: false, errorReason: 'invalid_x402_version', error: `x402Version ${JSON.stringify(version)} is not supported`, transaction: '', network, ...(payer ? { payer } : {}) }, body.standard ? 200 : 400)
+    }
     // settle() verifies first on every path, so there is no separate verify
     // pass here. Running one would consume a Solana signature before the settle
     // that is supposed to claim it.
-    const result = await settle(body.payment, body.requirements, {
-      facilitator: config,
-      ...(config.solana ? { solana: config.solana } : {}),
-    })
-    const payer = payerOf(body.payment)
+    let result
+    try {
+      result = await settle(body.payment, body.requirements, {
+        facilitator: config,
+        ...(config.solana ? { solana: config.solana } : {}),
+      })
+    } catch (err) {
+      result = { settled: false, reason: 'unexpected_settle_error', error: err instanceof Error ? err.message.split('\n')[0]! : String(err) }
+    }
     return c.json(
       {
         ...result,
         success: result.settled,
         transaction: result.txHash ?? '',
-        network: body.requirements.network,
-        ...(result.error ? { errorReason: result.error } : {}),
+        network,
+        ...(result.settled ? {} : { errorReason: result.reason ?? result.error ?? 'unexpected_settle_error', ...(result.error ? { errorMessage: result.error } : {}) }),
         ...(payer ? { payer } : {}),
       },
       result.settled || body.standard ? 200 : 400,

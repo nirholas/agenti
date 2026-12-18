@@ -86,13 +86,20 @@ export interface PaymentRequired {
 
 export interface VerifyResult {
   valid: boolean
+  /** What went wrong, for people. */
   error?: string
+  /** The x402 error code (spec §9), e.g. invalid_exact_evm_payload_signature. */
+  reason?: string
 }
 
 export interface SettleResult {
   settled: boolean
   txHash?: string
   error?: string
+  /** The x402 error code (spec §9). `settlement_pending` comes with the txHash. */
+  reason?: string
+  /** Broadcast, but not known to be mined: the payment may still land. Do not ask the payer to sign again. */
+  pending?: boolean
 }
 
 export interface FacilitatorConfig {
@@ -113,6 +120,17 @@ export interface FacilitatorConfig {
    * Off unless set.
    */
   sponsorApprovals?: { maxGasWei: string }
+  /**
+   * Simulate every EVM transfer against the chain during /verify, so the token
+   * itself checks balance, nonce and signature (scheme_exact_evm §1). Default
+   * true. Needs RPC access for each chain.
+   */
+  simulate?: boolean
+  /**
+   * CAIP-2 networks to advertise `exact` on in /supported. Default: every chain
+   * in the registry. List only the chains whose gas wallet you funded.
+   */
+  networks?: string[]
   /** Where spent native payments are remembered. Default: in this process. */
   replay?: ReplayStore
   solana?: {

@@ -17,11 +17,15 @@ for (const chain of CHAINS) if (chain.rpc) rpcUrls[chain.caip2] = chain.rpc
 
 // Off unless set: the most this facilitator will spend on one payer's approval gas.
 const maxGasWei = process.env['FACILITATOR_SPONSOR_APPROVAL_WEI']
+// The chains whose gas wallet is funded, e.g. "eip155:8453,eip155:42161". Default: all.
+const networks = process.env['FACILITATOR_NETWORKS']?.split(',').map((n) => n.trim()).filter(Boolean)
 
 const app = createFacilitator({
   ...(settlerPrivateKey ? { settlerPrivateKey } : {}),
   rpcUrls,
   ...(maxGasWei ? { sponsorApprovals: { maxGasWei } } : {}),
+  ...(networks?.length ? { networks } : {}),
+  ...(process.env['FACILITATOR_SIMULATE'] === 'false' ? { simulate: false } : {}),
 })
 
 serve({ fetch: app.fetch, port }, () => {

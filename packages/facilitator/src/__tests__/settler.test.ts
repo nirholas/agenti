@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { checkAsset, getChain } from '../chains.js'
 import type { EVMPaymentPayload, PaymentRequired } from '../types.js'
 
-const receiptStatus = vi.hoisted(() => ({ value: 'success' as 'success' | 'reverted' }))
+const receiptStatus = vi.hoisted(() => ({ value: 'success' as 'success' | 'reverted' | 'timeout' }))
+const broadcasts = vi.hoisted(() => ({ count: 0 }))
 
 vi.mock('viem', async (importOriginal) => {
   const actual = await importOriginal<typeof import('viem')>()
@@ -11,9 +12,12 @@ vi.mock('viem', async (importOriginal) => {
     createPublicClient: () => ({
       // Answers eth_getTransactionCount: settlements reserve their own nonce.
       request: async () => '0x0',
-      waitForTransactionReceipt: async () => ({ status: receiptStatus.value }),
+      waitForTransactionReceipt: async () => {
+        if (receiptStatus.value === 'timeout') throw new Error('Timed out while waiting for transaction')
+        return { status: receiptStatus.value }
+      },
     }),
-    createWalletClient: () => ({ writeContract: async () => '0xabc' }),
+    createWalletClient: () => ({ writeContract: async () => { broadcasts.count++; return '0xabc' } }),
   }
 })
 
@@ -71,6 +75,34 @@ describe('checkAsset', () => {
 describe('settlePayment', () => {
   beforeEach(() => {
     receiptStatus.value = 'success'
+    broadcasts.count = 0
+  })
+
+  it('reports a broadcast without a receipt as settlement_pending, with its hash', async () => {
+    // Spec §9: a final failure with no transaction would make the payer sign again and pay twice.
+    receiptStatus.value = 'timeout'
+    const p = payment()
+    const result = await settlePayment(p, requirements(BASE_USDC), { settlerPrivateKey: KEY })
+    expect(result).toMatchObject({ settled: false, pending: true, reason: 'settlement_pending', txHash: '0xabc' })
+    // The authorization stays claimed: it is not broadcast a second time.
+    receiptStatus.value = 'success'
+    expect(await settlePayment(p, requirements(BASE_USDC), { settlerPrivateKey: KEY })).toMatchObject({ settled: false, reason: 'invalid_exact_evm_nonce_already_used' })
+    expect(broadcasts.count).toBe(1)
+  })
+
+  it('broadcasts one authorization once when it is settled concurrently', async () => {
+    const p = payment()
+    const results = await Promise.all([1, 2, 3].map(() => settlePayment(p, requirements(BASE_USDC), { settlerPrivateKey: KEY })))
+    expect(results.filter((r) => r.settled)).toHaveLength(1)
+    expect(broadcasts.count).toBe(1)
+  })
+
+  it('lets a reverted authorization be presented again', async () => {
+    receiptStatus.value = 'reverted'
+    const p = payment()
+    expect(await settlePayment(p, requirements(BASE_USDC), { settlerPrivateKey: KEY })).toMatchObject({ settled: false, txHash: '0xabc', reason: 'invalid_transaction_state' })
+    receiptStatus.value = 'success'
+    expect((await settlePayment(p, requirements(BASE_USDC), { settlerPrivateKey: KEY })).settled).toBe(true)
   })
 
   it('reports a mined, successful transfer as settled', async () => {

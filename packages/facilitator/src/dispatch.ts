@@ -69,7 +69,10 @@ export async function verify(
   if (isSolanaPayload(payment)) {
     return verifySolanaPayment(payment, requirements, options.solana ?? {})
   }
-  return verifyEVMPayment(payment, requirements)
+  return verifyEVMPayment(payment, requirements, {
+    simulate: options.facilitator?.simulate ?? false,
+    ...(options.facilitator ? { config: options.facilitator } : {}),
+  })
 }
 
 /**
@@ -100,8 +103,9 @@ export async function settle(
     return settleSolanaPayment(payment, requirements, options.solana ?? {})
   }
   // Broadcasting without this check would settle an authorization made out to
-  // the wrong recipient or for too little, and report it as paid.
+  // the wrong recipient or for too little, and report it as paid. The chain's
+  // own checks run as the gas estimate of the broadcast itself.
   const verified = await verifyEVMPayment(payment, requirements)
-  if (!verified.valid) return { settled: false, ...(verified.error ? { error: verified.error } : {}) }
+  if (!verified.valid) return { settled: false, ...(verified.error ? { error: verified.error } : {}), ...(verified.reason ? { reason: verified.reason } : {}) }
   return settleEVMPayment(payment, requirements, options.facilitator ?? {})
 }

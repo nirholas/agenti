@@ -40,3 +40,8 @@ export function claimNonce(from: string, nonce: string, validBefore: bigint): bo
   markNonce(from, nonce, validBefore)
   return true
 }
+
+/** Gives a claimed nonce back, when the payment it was claimed for moved nothing. */
+export function releaseNonce(from: string, nonce: string): void {
+  cache.delete(key(from, nonce))
+}

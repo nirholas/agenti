@@ -1,38 +1,10 @@
-import { createPublicClient, createWalletClient, http, getAddress } from 'viem'
+import { createPublicClient, createWalletClient, getAddress } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { submitInOrder } from './submit.js'
-import { markNonce } from './nonce-store.js'
+import { claimNonce, releaseNonce } from './nonce-store.js'
 import { checkAsset, resolveNetworkPair } from './chains.js'
+import { TRANSFER_WITH_AUTH_ABI, revertReason, splitSignature, transportFor } from './evm.js'
 import type { EVMPaymentPayload, PaymentRequired, SettleResult, FacilitatorConfig } from './types.js'
-
-const TRANSFER_WITH_AUTH_ABI = [
-  {
-    name: 'transferWithAuthorization',
-    type: 'function',
-    inputs: [
-      { name: 'from', type: 'address' },
-      { name: 'to', type: 'address' },
-      { name: 'value', type: 'uint256' },
-      { name: 'validAfter', type: 'uint256' },
-      { name: 'validBefore', type: 'uint256' },
-      { name: 'nonce', type: 'bytes32' },
-      { name: 'v', type: 'uint8' },
-      { name: 'r', type: 'bytes32' },
-      { name: 's', type: 'bytes32' },
-    ],
-    outputs: [],
-    stateMutability: 'nonpayable',
-  },
-] as const
-
-function splitSignature(sig: `0x${string}`): { v: number; r: `0x${string}`; s: `0x${string}` } {
-  const hex = sig.slice(2)
-  const r = `0x${hex.slice(0, 64)}` as `0x${string}`
-  const s = `0x${hex.slice(64, 128)}` as `0x${string}`
-  let v = parseInt(hex.slice(128, 130), 16)
-  if (v < 27) v += 27
-  return { v, r, s }
-}
 
 export async function settlePayment(
   payment: EVMPaymentPayload,
@@ -56,19 +28,24 @@ export async function settlePayment(
   const assetError = checkAsset(resolved.chain, requirements.asset)
   if (assetError) return { settled: false, error: assetError }
 
-  // Callers may key rpcUrls by either the CAIP-2 id or the legacy alias.
-  const rpcUrl =
-    config.rpcUrls?.[resolved.chain.caip2] ?? config.rpcUrls?.[network] ?? resolved.chain.rpc
-  const transport = rpcUrl ? http(rpcUrl) : http()
-
+  const transport = transportFor(config, resolved.chain, network)
   const account = privateKeyToAccount(config.settlerPrivateKey)
   const walletClient = createWalletClient({ account, chain, transport })
   const publicClient = createPublicClient({ chain, transport })
 
   const { v, r, s } = splitSignature(signature)
 
+  // One broadcast per authorization from this process: a concurrent /settle of
+  // the same payment is refused here instead of being sent to revert on chain.
+  if (!claimNonce(authorization.from, authorization.nonce, BigInt(authorization.validBefore))) {
+    return { settled: false, reason: 'invalid_exact_evm_nonce_already_used', error: 'Nonce already used' }
+  }
+
+  let txHash: `0x${string}`
   try {
-    const txHash = await submitInOrder({ address: account.address, chainId: chain.id, client: publicClient }, (nonce) => walletClient.writeContract({
+    // writeContract estimates gas first, so a transfer that would revert (no
+    // balance, used nonce, bad signature) fails here, before anything is sent.
+    txHash = await submitInOrder({ address: account.address, chainId: chain.id, client: publicClient }, (nonce) => walletClient.writeContract({
       nonce,
       address: getAddress(requirements.asset as `0x${string}`),
       abi: TRANSFER_WITH_AUTH_ABI,
@@ -85,18 +62,33 @@ export async function settlePayment(
         s,
       ],
     }))
-
-    // writeContract does not simulate, so an authorization that reverts on-chain
-    // (e.g. the payer has no balance) is still mined, and waitForTransactionReceipt
-    // RESOLVES for reverted transactions. Reporting that as settled would let a
-    // payer extract paid services for free, so the status is checked explicitly.
-    const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
-    if (receipt.status !== 'success') {
-      return { settled: false, txHash, error: 'Settlement transaction reverted on-chain' }
-    }
-    markNonce(authorization.from, authorization.nonce, BigInt(authorization.validBefore))
-    return { settled: true, txHash }
   } catch (err) {
-    return { settled: false, error: String(err) }
+    // Nothing was broadcast, so the payer may present the authorization again.
+    releaseNonce(authorization.from, authorization.nonce)
+    const message = err instanceof Error ? err.message.split('\n')[0]! : String(err)
+    return { settled: false, reason: /revert/i.test(message) ? revertReason(message) : 'unexpected_settle_error', error: message }
   }
+
+  // From here a transaction exists. Never report a final failure without its
+  // hash: the payer would sign again and could pay twice (spec §9).
+  let receipt
+  try {
+    receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
+  } catch (err) {
+    return {
+      settled: false,
+      pending: true,
+      txHash,
+      reason: 'settlement_pending',
+      error: `Broadcast, but no receipt yet: ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`,
+    }
+  }
+  // waitForTransactionReceipt RESOLVES for reverted transactions. Reporting
+  // that as settled would let a payer extract paid services for free.
+  if (receipt.status !== 'success') {
+    // A reverted transfer leaves the authorization unused on chain.
+    releaseNonce(authorization.from, authorization.nonce)
+    return { settled: false, txHash, reason: 'invalid_transaction_state', error: 'Settlement transaction reverted on-chain' }
+  }
+  return { settled: true, txHash }
 }

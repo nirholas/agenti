@@ -27,8 +27,9 @@ async function authorization(chain = base, over: { to?: string; value?: string }
   return { signature, authorization: message }
 }
 const terms = (chain = base) => ({ scheme: 'exact', network: chain.caip2, asset: chain.tokens[0]!.address, payTo: shop, amount: '1000' })
-const post = async (path: string, body: unknown, config = {}) => {
-  const res = await createFacilitator(config).request(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+// Offline unless a test says otherwise: simulation would ask a real RPC.
+const post = async (path: string, body: unknown, config: Parameters<typeof createFacilitator>[0] = { simulate: false }) => {
+  const res = await createFacilitator(config).request(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) })
   return { status: res.status, body: (await res.json()) as any }
 }
 
@@ -52,7 +53,51 @@ describe('facilitator', () => {
     const payload = await authorization(base, { value: '999' })
     const payment = { x402Version: 2, scheme: 'exact', network: base.caip2, payload }
     expect(await post('/verify', { payment, requirements: terms() })).toMatchObject({ status: 400, body: { valid: false, error: 'Insufficient payment amount' } })
-    expect(await post('/verify', { paymentPayload: payment, paymentRequirements: terms() })).toMatchObject({ status: 200, body: { isValid: false, invalidReason: 'Insufficient payment amount' } })
+    expect(await post('/verify', { paymentPayload: payment, paymentRequirements: terms() })).toMatchObject({ status: 200, body: { isValid: false, invalidReason: 'invalid_exact_evm_payload_authorization_value_mismatch', invalidMessage: 'Insufficient payment amount' } })
+  })
+
+  it('takes exactly the amount, not more', async () => {
+    const payment = { x402Version: 2, accepted: terms(), payload: await authorization(base, { value: '1001' }) }
+    expect((await post('/verify', { x402Version: 2, paymentPayload: payment, paymentRequirements: terms() })).body).toMatchObject({ isValid: false, invalidReason: 'invalid_exact_evm_payload_authorization_value_mismatch' })
+  })
+
+  it('refuses x402 version 1 and malformed bodies without crashing', async () => {
+    const payload = await authorization()
+    const v1 = await post('/verify', { x402Version: 1, paymentPayload: { x402Version: 1, scheme: 'exact', network: 'base', payload }, paymentRequirements: terms() })
+    expect(v1).toMatchObject({ status: 200, body: { isValid: false, invalidReason: 'invalid_x402_version' } })
+    for (const body of ['{not json', '[]', JSON.stringify({ x402Version: 2, paymentPayload: 1, paymentRequirements: 'x' }), JSON.stringify({ x402Version: 2, paymentPayload: { x402Version: 2, accepted: terms(), payload: {} }, paymentRequirements: terms() })]) {
+      const res = await post('/verify', body)
+      expect(res.status, body).toBeLessThan(500)
+      expect(res.body.isValid, body).toBe(false)
+    }
+    const settled = await post('/settle', '{not json')
+    expect(settled).toMatchObject({ status: 400, body: { success: false, transaction: '' } })
+  })
+
+  it('asks the chain whether the payer can pay, and fails closed when it cannot ask', async () => {
+    const { createServer } = await import('node:http')
+    const { encodeErrorResult, parseAbi } = await import('viem')
+    // A JSON-RPC node where every eth_call reverts the way USDC does for an empty wallet.
+    const data = encodeErrorResult({ abi: parseAbi(['error Error(string)']), errorName: 'Error', args: ['ERC20: transfer amount exceeds balance'] })
+    const rpc = createServer((req, res) => {
+      let raw = ''
+      req.on('data', (c: Buffer) => { raw += c.toString() })
+      req.on('end', () => {
+        const { id, method } = JSON.parse(raw) as { id: number; method: string }
+        res.setHeader('content-type', 'application/json')
+        res.end(JSON.stringify(method === 'eth_chainId' ? { jsonrpc: '2.0', id, result: '0x2105' } : { jsonrpc: '2.0', id, error: { code: 3, message: 'execution reverted: ERC20: transfer amount exceeds balance', data } }))
+      })
+    })
+    await new Promise<void>((r) => rpc.listen(0, '127.0.0.1', r))
+    const url = `http://127.0.0.1:${(rpc.address() as { port: number }).port}`
+    const body = { x402Version: 2, paymentPayload: { x402Version: 2, accepted: terms(), payload: await authorization() }, paymentRequirements: terms() }
+    try {
+      expect((await post('/verify', body, { rpcUrls: { [base.caip2]: url } })).body).toMatchObject({ isValid: false, invalidReason: 'insufficient_funds' })
+    } finally {
+      await new Promise<void>((r) => rpc.close(() => r()))
+    }
+    const down = await post('/verify', body, { rpcUrls: { [base.caip2]: 'http://127.0.0.1:1' } })
+    expect(down.body).toMatchObject({ isValid: false, invalidReason: 'unexpected_verify_error' })
   })
 
   it('never broadcasts a payment made out to somebody else', async () => {
@@ -60,7 +105,7 @@ describe('facilitator', () => {
     // The RPC is unreachable: reaching it at all would surface a different error.
     const facilitator = { settlerPrivateKey: generateWallet().evm.privateKey, rpcUrls: { [base.caip2]: 'http://127.0.0.1:1' } }
     const result = await settle({ x402Version: 2, scheme: 'exact', network: base.caip2, payload }, terms(), { facilitator })
-    expect(result).toEqual({ settled: false, error: 'Payment recipient mismatch' })
+    expect(result).toEqual({ settled: false, error: 'Payment recipient mismatch', reason: 'invalid_exact_evm_payload_recipient_mismatch' })
   })
 
   it('does not accept a native transfer for a token price, or the reverse', async () => {
@@ -78,6 +123,8 @@ describe('facilitator', () => {
     const settlerPrivateKey = generateWallet().evm.privateKey
     expect((await read({ settlerPrivateKey })).extensions).toEqual(['eip2612GasSponsoring'])
     expect((await read({ settlerPrivateKey, sponsorApprovals: { maxGasWei: '1' } })).extensions).toContain('erc20ApprovalGasSponsoring')
+    const funded = await read({ settlerPrivateKey, networks: [base.caip2] })
+    expect(funded.kinds.filter((k: any) => k.scheme === 'exact').map((k: any) => k.network)).toEqual([base.caip2])
   })
 
   it('lets one caller claim a nonce', () => {
