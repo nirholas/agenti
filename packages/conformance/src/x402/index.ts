@@ -2,7 +2,7 @@
  * Seller, MCP seller and facilitator conformance (docs/x402-correctness.md §6),
  * without the wallet suite: importing this needs no other agenti package.
  */
-export { KNOWN_ASSETS, knownAsset, evmChainId, isCaip2, type KnownAsset } from './assets.js'
+export { BLOCKED_PAYEES, KNOWN_ASSETS, knownAsset, evmChainId, isCaip2, type KnownAsset } from './assets.js'
 export {
   Buyer, AUTHORIZATION_TYPES, decodeJson, encodeJson, freshNonce, randomAddress,
   type Authorization, type ExactEvmPayload, type PaymentRequired, type PaymentRequirements, type SettleResponse, type SignOptions,

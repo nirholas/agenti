@@ -5,7 +5,7 @@ import { serve } from '@hono/node-server'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { z } from 'zod'
-import { findChain } from '@agenti/core'
+import { assertPayee, findChain } from '@agenti/core'
 import { buildOpenAPI, buildWellKnown, withPaymentHono } from '@agenti/sdk'
 import type { PaymentConfig, RouteSpec } from '@agenti/sdk'
 import { attachFeed } from './feed.js'
@@ -112,7 +112,7 @@ export class PaidServer {
   private readonly names = new Set<string>()
 
   constructor(private readonly options: ServerOptions) {
-    if (!options.address) throw new Error('address is required: it is where payments go')
+    assertPayee(options.address, 'address')
     this.app.use('*', bodyLimit({ maxSize: options.maxBodyBytes ?? 1_048_576, onError: (c) => c.json({ error: 'Request body is too large' }, 413) }))
     this.app.get('/health', (c) => c.json({ status: 'ok', functions: [...this.names] }))
     this.app.get('/openapi.json', (c) =>
@@ -145,6 +145,7 @@ export class PaidServer {
     if (this.names.has(name)) throw new Error(`Two paid functions are named "${name}"`)
     if (!/^[1-9][0-9]*$/.test(options.amount)) throw new Error(`${name}: amount must be a whole number above zero, in the token's smallest unit`)
 
+    if (options.address !== undefined) assertPayee(options.address, `${name}: address`)
     const method = options.method ?? 'POST'
     const network = options.network ?? this.options.network ?? 'eip155:8453'
     const token = options.token ?? (network === (this.options.network ?? 'eip155:8453') ? this.options.token : undefined) ?? findUsdc(network)

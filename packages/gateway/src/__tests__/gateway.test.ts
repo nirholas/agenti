@@ -86,3 +86,10 @@ describe('402 flow with the public testnet facilitator', () => {
     expect(req.accepts[0].amount).toBe('10000')
   })
 })
+
+describe('payTo', () => {
+  it('refuses the burned payee and has no default', () => {
+    expect(() => paywall({ routes: { 'GET /x': '$0.01' }, payTo: { evm: '0x40252cfdf8b20ed757d61ff157719f33ec332402' }, networks: ['base-sepolia'] })).toThrow(/burned/)
+    expect(() => paywall({ routes: { 'GET /x': '$0.01' }, payTo: {}, networks: ['base-sepolia'] })).toThrow(/payTo/)
+  })
+})

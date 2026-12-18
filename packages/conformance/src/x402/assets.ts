@@ -46,3 +46,11 @@ export function evmChainId(network: string): number | undefined {
 export function isCaip2(network: unknown): network is string {
   return typeof network === 'string' && /^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$/.test(network)
 }
+
+/**
+ * Payees known to burn money: their private key is lost. A seller advertising
+ * one fails R2. 0x40252CFD…2402 was the default receive address of many
+ * nirholas x402 projects (BLOCKED_PAY_TO in Sperax/USDs-x402-facilitator).
+ * Add more with `blockedPayees` / `--blocked-payee`.
+ */
+export const BLOCKED_PAYEES: readonly string[] = ['0x40252CFDF8B20Ed757D61ff157719F33Ec332402']

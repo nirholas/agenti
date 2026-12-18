@@ -56,6 +56,13 @@ describe('facilitator', () => {
     expect(await post('/verify', { paymentPayload: payment, paymentRequirements: terms() })).toMatchObject({ status: 200, body: { isValid: false, invalidReason: 'invalid_exact_evm_payload_authorization_value_mismatch', invalidMessage: 'Insufficient payment amount' } })
   })
 
+  it('never verifies a payment to the burned payee', async () => {
+    const burned = '0x40252CFDF8B20Ed757D61ff157719F33Ec332402'
+    const req = { ...terms(), payTo: burned }
+    const payment = { x402Version: 2, accepted: req, payload: await authorization(base, { to: burned }) }
+    expect((await post('/verify', { x402Version: 2, paymentPayload: payment, paymentRequirements: req })).body).toMatchObject({ isValid: false, invalidReason: 'invalid_payment_requirements' })
+  })
+
   it('takes exactly the amount, not more', async () => {
     const payment = { x402Version: 2, accepted: terms(), payload: await authorization(base, { value: '1001' }) }
     expect((await post('/verify', { x402Version: 2, paymentPayload: payment, paymentRequirements: terms() })).body).toMatchObject({ isValid: false, invalidReason: 'invalid_exact_evm_payload_authorization_value_mismatch' })

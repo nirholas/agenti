@@ -53,3 +53,12 @@ describe('paying a native price', () => {
     expect((await ask(config, encode({ x402Version: 2, accepted, payload: stolen }))).status).toBe(402)
   })
 })
+
+describe('who gets paid', () => {
+  it('has no default payee and refuses the burned one', () => {
+    const handler = async () => new Response('served')
+    expect(() => withPayment(handler, { amount: '1' } as PaymentConfig)).toThrow(/required/)
+    expect(() => withPayment(handler, { amount: '1', address: '0x40252cfdf8b20ed757d61ff157719f33ec332402' })).toThrow(/burned/)
+    expect(() => withPayment(handler, { amount: '1', address, alternatives: [{ amount: '1', network: 'arbitrum', address: '0x40252CFDF8B20Ed757D61ff157719F33Ec332402' }] })).toThrow(/burned/)
+  })
+})

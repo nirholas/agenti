@@ -4,9 +4,10 @@
  *
  *   node packages/conformance/dist/bin.js seller \
  *     --start "node packages/conformance/examples/reference-seller.mjs" \
- *     --url "http://127.0.0.1:{port}" --route "GET /weather" --route "GET /premium"
+ *     --url "http://127.0.0.1:{port}" --route "GET /weather" --route "GET /premium" \
+ *     --env PAY_TO=0xYourAddress
  *
- * Reads FACILITATOR_URL, PORT and PAY_TO. Base mainnet USDC, $0.01 and $0.10.
+ * Reads FACILITATOR_URL, PORT and PAY_TO (required). Base mainnet USDC, $0.01 and $0.10.
  */
 import express from 'express'
 import { HTTPFacilitatorClient } from '@x402/core/server'
@@ -14,8 +15,10 @@ import { paymentMiddleware, x402ResourceServer } from '@x402/express'
 import { ExactEvmScheme } from '@x402/evm/exact/server'
 
 const facilitator = process.env.FACILITATOR_URL
-const payTo = process.env.PAY_TO ?? '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed'
+const payTo = process.env.PAY_TO
 if (!facilitator) throw new Error('Set FACILITATOR_URL')
+// No default payee: a wrong default sends real money to someone else, or nowhere.
+if (!payTo) throw new Error('Set PAY_TO to an address you control')
 
 const app = express()
 app.use((req, res, next) => {

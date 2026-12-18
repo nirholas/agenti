@@ -1,4 +1,5 @@
 import { verifyTypedData, getAddress, isAddress } from 'viem'
+import { isBlockedPayee } from '@agenti/core'
 import { hasNonce } from './nonce-store.js'
 import { checkAsset, resolveNetworkPair, settleableToken } from './chains.js'
 import { simulateTransfer, transportFor } from './evm.js'
@@ -47,6 +48,8 @@ export async function verifyPayment(
 ): Promise<VerifyResult> {
   if (!wellFormed(payment)) return fail('invalid_payload', 'Malformed EIP-3009 payment payload')
   if (!isUint(requirements.amount)) return fail('invalid_payment_requirements', 'Requirements amount is not a whole number of atomic units')
+  // Settling to an address whose key is lost burns the payer's money.
+  if (typeof requirements.payTo !== 'string' || isBlockedPayee(requirements.payTo)) return fail('invalid_payment_requirements', `payTo ${String(requirements.payTo)} is a blocked payee`)
   const { network, payload } = payment
   const { authorization, signature } = payload
 

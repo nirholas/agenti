@@ -42,7 +42,7 @@ describe('seller conformance over HTTP', () => {
     const report = formatReport('reference seller', results)
     expect(failing(results), report).toEqual([])
     const status = byId(results)
-    for (const id of ['A1', 'R1', 'C1', 'A2', 'A14', 'P1', 'W1', 'S1', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'A11', 'A12', 'A14b']) {
+    for (const id of ['A1', 'R1', 'R2', 'C1', 'A2', 'A14', 'P1', 'W1', 'S1', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'A11', 'A12', 'A14b']) {
       expect(status[id], `${id}\n${report}`).toBe('pass')
     }
     // Exactly the honest payments settled, each once.
@@ -77,6 +77,24 @@ describe('seller conformance over HTTP', () => {
     expect(r1.status).toBe('fail')
     expect(r1.detail).toMatch(/"USD Coin"/)
     expect(results.find((r) => r.id === 'P1')?.status).toBe('fail')
+  })
+
+  it('fails a seller that pays a blocked payee, built in or given', async () => {
+    const f = await facilitator()
+    const offering = (payTo: string) => ({
+      ...httpTransport('http://127.0.0.1:9', routes),
+      offers: ['GET /x'],
+      call: async () => ({
+        delivered: false, status: 'HTTP 402', httpStatus: 402, content: '{}',
+        paymentRequired: { x402Version: 2, accepts: [{ scheme: 'exact', network: 'eip155:8453', amount: '10000', asset: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', payTo, maxTimeoutSeconds: 60, extra: { name: 'USD Coin', version: '2' } }] },
+      }),
+      alive: async () => true,
+    })
+    const r2 = async (payTo: string, blockedPayees?: string[]) =>
+      (await runSellerSuite(offering(payTo), f, { only: ['R2'], ...(blockedPayees ? { blockedPayees } : {}) })).find((r) => r.id === 'R2')
+    expect(await r2('0x40252cfdf8b20ed757d61ff157719f33ec332402')).toMatchObject({ status: 'fail', severity: 'critical' })
+    expect((await r2('0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed'))?.status).toBe('pass')
+    expect((await r2('0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed', ['0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed']))?.status).toBe('fail')
   })
 
   it('does not count a seller that never answers as passing', async () => {

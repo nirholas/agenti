@@ -31,7 +31,7 @@
  */
 
 import {
-  MemoryReplayStore, NATIVE, NATIVE_SCHEME, findChain, findToken, getChainInfo,
+  MemoryReplayStore, NATIVE, NATIVE_SCHEME, assertPayee, findChain, findToken, getChainInfo,
   settleNativePayment, verifyNativePayment,
 } from '@agenti/core'
 import type { NativeProof, NativeVerifyOptions, ReplayStore, TokenInfo } from '@agenti/core'
@@ -533,6 +533,15 @@ function chooseOption(payload: Record<string, unknown>, config: PaymentConfig): 
   )
 }
 
+/**
+ * Fails closed at wrap time on a missing, malformed or blocked payee, for the
+ * main option and every alternative. There is no default payee.
+ */
+function checkPayees(config: PaymentConfig): void {
+  assertPayee(config.address, 'address')
+  for (const alternative of config.alternatives ?? []) assertPayee(alternative.address ?? config.address, 'alternatives[].address')
+}
+
 /** One in-flight or spent EVM authorization: `${from}:${nonce}`, until it expires. */
 const claimedAuthorizations = new Map<string, number>()
 const MAX_CLAIMS = 100_000
@@ -772,6 +781,7 @@ export function withPaymentExpress(
   handler: ExpressHandler,
   config: PaymentConfig,
 ): ExpressHandler {
+  checkPayees(config)
   const facilitatorUrl = config.facilitatorUrl ?? DEFAULT_FACILITATOR
 
   return async (req: ExpressRequest, res: ExpressResponse, next: ExpressNext) => {
@@ -846,6 +856,7 @@ type HonoHandler = (c: HonoContext, next: HonoNext) => Promise<Response | void>
  * ```
  */
 export function withPaymentHono(handler: HonoHandler, config: PaymentConfig): HonoHandler {
+  checkPayees(config)
   const facilitatorUrl = config.facilitatorUrl ?? DEFAULT_FACILITATOR
 
   return async (c: HonoContext, next: HonoNext) => {
@@ -917,6 +928,7 @@ export function withPayment<T extends NextResLike = NextResLike>(
   handler: NextHandler<T>,
   config: PaymentConfig,
 ): NextHandler<T> {
+  checkPayees(config)
   const facilitatorUrl = config.facilitatorUrl ?? DEFAULT_FACILITATOR
 
   return async (req: NextReqLike): Promise<T> => {

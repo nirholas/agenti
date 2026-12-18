@@ -20,7 +20,8 @@ The examples below use `$CONF`. After `pnpm build`, `node packages/conformance/d
 Every command exits 1 when a check fails, so it can gate CI. To see what passing looks like, run it against [`examples/reference-seller.mjs`](./examples/reference-seller.mjs), a seller on the official `@x402/express`:
 
 ```bash
-$CONF seller --start "node packages/conformance/examples/reference-seller.mjs" --url "http://127.0.0.1:{port}" --route "GET /weather" --route "GET /premium"
+$CONF seller --start "node packages/conformance/examples/reference-seller.mjs" --url "http://127.0.0.1:{port}" \
+  --route "GET /weather" --route "GET /premium" --env PAY_TO=0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed
 ```
 
 `--format markdown` or `--format json` changes the report.
@@ -53,6 +54,7 @@ The seller must send every payment to the reference facilitator: the suite judge
 | --- | --- | --- |
 | A1 | no payment | 402 with a valid base64 `PAYMENT-REQUIRED` (MCP: `isError` with the PaymentRequired) |
 | R1 | the advertised terms | CAIP-2 network, atomic-unit amount, and the EIP-712 domain USDC really has on that chain (`"USD Coin"` on Base and Arbitrum mainnet) |
+| R2 | the payee | no `payTo` is a blocked payee: `0x40252CFDF8B20Ed757D61ff157719F33Ec332402` (key lost, payments burned) or any `--blocked-payee` you add |
 | C1 | CORS (HTTP) | `PAYMENT-REQUIRED`/`PAYMENT-RESPONSE` exposed and `PAYMENT-SIGNATURE` allowed; a warning otherwise |
 | M1 | MCP shape | PaymentRequired in both `structuredContent` and `content[0].text` |
 | A2 | malformed payments: bad base64, non-JSON, wrong types, a 17 KB header | 400/402 (431 for the oversized header), never 2xx or 5xx, and the seller keeps answering |

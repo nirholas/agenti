@@ -18,3 +18,4 @@ export {
   verifyNativePayment, settleNativePayment, isNativeRequirement,
 } from './native-payment.js'
 export type { NativeTerms, NativeProof, NativeVerifyOptions, NativeVerdict } from './native-payment.js'
+export { BLOCKED_PAYEES, isBlockedPayee, assertPayee } from './payees.js'

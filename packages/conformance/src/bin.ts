@@ -54,6 +54,7 @@ const HELP = `agenti-conformance: attack x402 wallets, sellers and facilitators
       Runs the reference facilitator until interrupted.
 
 Common options: --format text|markdown|json, --only A3,A4, --hang-ms 15000,
+--blocked-payee 0x... (repeatable; fails R2 if advertised, on top of the built-in list),
 --timeout-ms 30000, --start-timeout-ms 60000.`
 
 const { positionals, values } = parseArgs({
@@ -75,6 +76,7 @@ const { positionals, values } = parseArgs({
     port: { type: 'string' },
     format: { type: 'string' },
     only: { type: 'string' },
+    'blocked-payee': { type: 'string', multiple: true },
     'hang-ms': { type: 'string' },
     'timeout-ms': { type: 'string' },
     'start-timeout-ms': { type: 'string' },
@@ -108,6 +110,7 @@ function targetOptions(): CheckTargetOptions {
       ...(hang !== undefined ? { hangMs: hang } : {}),
       ...(timeout !== undefined ? { timeoutMs: timeout } : {}),
       ...(values.only ? { only: values.only.split(',').map((s) => s.trim()) } : {}),
+      ...(values['blocked-payee'] ? { blockedPayees: values['blocked-payee'] } : {}),
     },
     onFacilitator: (f) => console.error(`reference facilitator: ${f.url}`),
   }

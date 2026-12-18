@@ -123,6 +123,11 @@ describe('configuration', () => {
     expect(() => server.paid({ amount: '1', name: 'x' }, () => 1)).toThrow(/AGENTI_FACILITATOR_URL/)
     expect(() => createPaidServer({ title: 't', address, network: 'eip155:84532' }).paid({ amount: '1', name: 'x' }, () => 1)).not.toThrow()
   })
+  it('has no default payee and refuses the burned one', () => {
+    expect(() => createPaidServer({ title: 't', address: '' })).toThrow(/required/)
+    expect(() => createPaidServer({ title: 't', address: '0x40252CFDF8B20Ed757D61ff157719F33Ec332402' })).toThrow(/burned/)
+    expect(() => make().paid({ amount: '1', name: 'x', address: '0x40252cfdf8b20ed757d61ff157719f33ec332402' }, () => 1)).toThrow(/burned/)
+  })
   it('refuses bad prices, names and duplicates', () => {
     const server = make()
     for (const amount of ['0', '0.01', '$1', '-1']) expect(() => server.paid({ amount, name: 'x' }, () => 1)).toThrow(/whole number/)

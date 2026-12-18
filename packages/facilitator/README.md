@@ -58,13 +58,28 @@ const settled = await settlePayment(payment, requirements, {
 
 ## Verify is not settlement
 
-`verifyPayment` proves the signature is well-formed, unexpired, addressed to
-you, and worth at least the amount you asked for. It moves no funds and consumes
-no nonce, so a verified authorization can still be replayed.
+`verifyPayment` proves the signature is well-formed over the token's on-chain
+EIP-712 domain, unexpired, addressed to you, and for exactly the amount you
+asked for (more is refused too). Pass `{ simulate: true }` and it also runs the
+transfer as an `eth_call`, so the token checks the payer's balance and its own
+nonce state. The HTTP server simulates by default (`simulate: false` or
+`FACILITATOR_SIMULATE=false` turns it off); when the RPC cannot answer, it
+refuses with `unexpected_verify_error` instead of guessing. Verification moves
+no funds and consumes no nonce, so a verified authorization can still be
+replayed.
+
+Errors are x402 codes (`invalidReason` / `errorReason`, e.g.
+`invalid_exact_evm_payload_authorization_value_mismatch`), with the human text in
+`invalidMessage` / `errorMessage`. Only `x402Version: 2` is accepted. A payment
+to a blocked payee (a lost key, see `BLOCKED_PAYEES` in `@agenti/core`) is never
+verified.
 
 `settlePayment` is what makes a payment final. Call it before your handler does
 anything it cannot take back. `@agenti/sdk`'s `withPayment` wrappers do this for
-you.
+you. It broadcasts one authorization once, even when `/settle` is called for it
+concurrently. When the transaction was sent but no receipt came back, it answers
+`settlement_pending` with the transaction hash (spec §9): look the hash up
+before asking the payer for anything, or they may pay twice.
 
 ## Solana
 
@@ -124,7 +139,9 @@ mainnet price, where the asset mint is a token anyone can faucet for free.
 ## Supported chains and tokens
 
 Every EVM chain in the `@agenti/core` registry (25 mainnets and three testnets)
-and Solana. `GET /supported` lists them in the standard x402 form.
+and Solana. `GET /supported` lists them in the standard x402 form; set
+`FACILITATOR_NETWORKS=eip155:8453,eip155:42161` (or `networks`) so it lists only
+the chains whose gas wallet you funded.
 
 | Token | How it settles |
 |---|---|
@@ -155,6 +172,16 @@ Permit2 needs a one-time approval from the payer.
 One payer's `permit` signatures share a counter. If the same wallet makes its
 first Permit2 payments in parallel, only one goes through and the others are
 refused unpaid.
+
+### Solana is not x402 `exact` on SVM
+
+The Solana path takes the signature of a transfer the payer already confirmed,
+not the partially signed transaction `@x402/svm` buyers send, so standard x402
+Solana clients cannot pay through it. It also does not prove the presenter is
+the payer (`payer` is optional and unsigned): anyone watching the chain can
+present a payment to your address before its payer does. Use it only where that
+is acceptable, or settle Solana through a facilitator that implements
+`scheme_exact_svm`.
 
 ### More than one process
 

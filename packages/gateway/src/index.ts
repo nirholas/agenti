@@ -18,6 +18,12 @@ export const TESTNET_FACILITATOR = 'https://x402.org/facilitator'
 
 const TESTNETS = new Set<string>([NETWORKS['base-sepolia'], NETWORKS['solana-devnet']])
 
+/**
+ * Payees whose key is lost: a payment to them is burned. Same list as
+ * BLOCKED_PAYEES in @agenti/core (this package depends only on @x402/*).
+ */
+export const BLOCKED_PAYEES: readonly string[] = ['0x40252CFDF8B20Ed757D61ff157719F33Ec332402']
+
 export interface RoutePrice {
   /** Dollar price such as "$0.01". Settled in USDC. */
   price: string
@@ -66,6 +72,11 @@ export interface ResolvedSeller {
 export function resolveSeller(options: SellerOptions, label = 'paywall'): ResolvedSeller {
   const { payTo } = options
   if (!payTo.evm && !payTo.svm) throw new Error(`${label}: payTo needs an evm and/or svm address`)
+  for (const address of [payTo.evm, payTo.svm]) {
+    if (address && BLOCKED_PAYEES.some((b) => b.toLowerCase() === address.trim().toLowerCase())) {
+      throw new Error(`${label}: payTo ${address} is a blocked payee: its key is lost and any payment to it is burned`)
+    }
+  }
 
   const networks = (options.networks ?? [payTo.evm ? 'base' : undefined, payTo.svm ? 'solana' : undefined].filter(Boolean) as string[]).map(resolveNetwork)
   if (networks.length === 0) throw new Error(`${label}: networks is empty`)

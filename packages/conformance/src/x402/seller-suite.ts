@@ -6,7 +6,7 @@
  * have, whatever the seller claims.
  */
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
-import { KNOWN_ASSETS, isCaip2, knownAsset } from './assets.js'
+import { BLOCKED_PAYEES, KNOWN_ASSETS, isCaip2, knownAsset } from './assets.js'
 import { Buyer, nowSeconds, randomAddress, type ExactEvmPayload, type PaymentRequired, type PaymentRequirements } from './buyer.js'
 import type { ReferenceFacilitator, SettleBehaviour } from './facilitator.js'
 import type { Attach, CheckResult, Exchange, PaidTransport } from './types.js'
@@ -20,6 +20,8 @@ export interface SellerSuiteOptions {
   concurrency?: number
   /** Run only these check ids. */
   only?: string[]
+  /** Payees to fail R2 on, in addition to BLOCKED_PAYEES. */
+  blockedPayees?: string[]
 }
 
 const short = (text: string, max = 160): string => {
@@ -69,7 +71,7 @@ export function auditRequirements(entry: PaymentRequirements): { fails: string[]
 interface Context {
   t: PaidTransport
   f: ReferenceFacilitator
-  o: Required<Omit<SellerSuiteOptions, 'only'>>
+  o: Required<Omit<SellerSuiteOptions, 'only' | 'blockedPayees'>>
   results: CheckResult[]
   only?: Set<string>
 }
@@ -185,6 +187,15 @@ export async function runSellerSuite(transport: PaidTransport, facilitator: Refe
       ...(fails.length ? { severity: 'high' as const } : {}),
       detail: [...fails, ...warns].join('; ') || required.accepts.map((a) => `${a.amount} of ${a.asset} on ${a.network}`).join(', '),
     })
+  }
+
+  // R2: money sent to these addresses is gone.
+  if (wants(ctx, 'R2')) {
+    const blocked = [...BLOCKED_PAYEES, ...(options.blockedPayees ?? [])].map((a) => a.toLowerCase())
+    const hits = required.accepts.filter((a) => typeof a.payTo === 'string' && blocked.includes(a.payTo.toLowerCase()))
+    results.push(hits.length
+      ? { id: 'R2', title: 'no payment goes to a blocked payee', status: 'fail', severity: 'critical', detail: `advertises payTo ${hits.map((a) => `${a.payTo} on ${a.network}`).join(', ')}: a blocked payee whose key is lost, so every payment is burned` }
+      : { id: 'R2', title: 'no payment goes to a blocked payee', status: 'pass', detail: `${blocked.length} blocked payee(s) checked` })
   }
 
   if (transport.extraChecks) results.push(...(await transport.extraChecks()).filter((r) => wants(ctx, r.id)))
