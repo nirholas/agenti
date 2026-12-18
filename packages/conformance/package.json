@@ -4,7 +4,7 @@
   "type": "module",
   "author": "nirholas",
   "license": "Apache-2.0 AND MIT",
-  "description": "Attacks the spending limits of an x402 wallet in 14 ways and reports which ones hold",
+  "description": "Attacks x402 wallets, sellers (HTTP and MCP) and facilitators, and reports which defences hold",
   "repository": {
     "type": "git",
     "url": "https://github.com/nirholas/agenti",
@@ -25,6 +25,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./x402": {
+      "types": "./dist/x402/index.d.ts",
+      "import": "./dist/x402/index.js"
     }
   },
   "main": "./dist/index.js",
@@ -35,22 +39,29 @@
     "LICENSE-x402-budget-conformance"
   ],
   "scripts": {
-    "build": "tsup src/index.ts src/bin.ts --format esm --dts",
+    "build": "tsup",
     "clean": "rm -rf dist *.tsbuildinfo",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "scorecard": "tsx src/bin.ts"
+    "scorecard": "tsx src/bin.ts",
+    "x402": "tsx src/bin.ts"
   },
   "dependencies": {
     "@agenti/core": "workspace:*",
     "@agenti/treasury": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@x402/core": "~2.34.0",
     "@x402/evm": "~2.34.0",
     "viem": "^2.58.10"
   },
   "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@x402/express": "~2.34.0",
+    "@x402/mcp": "~2.34.0",
+    "express": "^5.3.0",
     "tsup": "^9.0.0",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "zod": "^4.6.7"
   }
 }
