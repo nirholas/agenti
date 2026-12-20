@@ -227,7 +227,7 @@ async function resolveSolana(signature: string, options: ResolveOptions): Promis
 
   const connection = new Connection(rpcUrl, "confirmed");
   const tx = await connection
-    .getParsedTransaction(signature, { maxSupportedTransactionVersion: 0, commitment: "confirmed" })
+    .getParsedTransaction(signature, { maxSupportedTransactionVersion: 1, commitment: "confirmed" })
     .catch(() => null);
   if (!tx) throw new TransactionNotFoundError(signature, network);
 
